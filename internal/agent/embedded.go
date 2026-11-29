@@ -52,3 +52,8 @@ func officialPresets() ([]Preset, []string) {
 	}
 	return out, problems
 }
+
+// OfficialPresets returns the adapter files this build ships as data, with any
+// problem found reading them. The daemon skips a bad file the way it skips a
+// bad user adapter; a release test refuses to ship one.
+func OfficialPresets() ([]Preset, []string) { return officialPresets() }

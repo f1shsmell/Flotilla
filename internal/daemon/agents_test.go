@@ -50,6 +50,10 @@ func agentEntry(t *testing.T, list agent.Listing, id string) agent.Entry {
 // TestDaemonListsTheAgentsItShips is the picker's source of truth: the builtins
 // are reachable over the control plane, not only inside the GUI.
 func TestDaemonListsTheAgentsItShips(t *testing.T) {
+	official, problems := agent.OfficialPresets()
+	if len(problems) > 0 {
+		t.Fatalf("embedded presets carry problems: %v", problems)
+	}
 	dir := t.TempDir()
 	const token = "shared"
 
@@ -60,8 +64,9 @@ func TestDaemonListsTheAgentsItShips(t *testing.T) {
 	defer cancel()
 
 	list := fetchAgents(t, ctx, client)
-	if len(list.Agents) != len(agent.Builtins()) {
-		t.Fatalf("the daemon listed %d agents, want the %d builtins", len(list.Agents), len(agent.Builtins()))
+	if len(list.Agents) != len(agent.Builtins())+len(official) {
+		t.Fatalf("the daemon listed %d agents, want the %d builtins plus the %d official presets",
+			len(list.Agents), len(agent.Builtins()), len(official))
 	}
 	for _, preset := range agent.Builtins() {
 		entry := agentEntry(t, list, preset.ID)
@@ -138,11 +143,16 @@ func TestAMissingDirectoryCacheLeavesTheCatalogAlone(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), waitFor)
 	defer cancel()
 
+	official, problems := agent.OfficialPresets()
+	if len(problems) > 0 {
+		t.Fatalf("embedded presets carry problems: %v", problems)
+	}
+
 	list := fetchAgents(t, ctx, client)
 	if len(list.Registry) != 0 {
 		t.Fatalf("a missing cache listed %+v", list.Registry)
 	}
-	if len(list.Agents) != len(agent.Builtins()) {
+	if len(list.Agents) != len(agent.Builtins())+len(official) {
 		t.Fatalf("the catalog shrank to %d agents", len(list.Agents))
 	}
 }
