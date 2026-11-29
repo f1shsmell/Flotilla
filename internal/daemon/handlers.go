@@ -62,6 +62,12 @@ func (d *Daemon) handleCall(ctx context.Context, peer *ipc.Conn, method string, 
 		return d.relayCall(ctx, peer, id, method, params)
 	}
 
+	// The role gate runs before every dispatch, bound or not: a phone's
+	// refusal is decided here, never by a client declining to ask.
+	if err := d.roleGate(peer, method); err != nil {
+		return nil, err
+	}
+
 	switch method {
 	case MethodStatus:
 		return d.status(peer), nil

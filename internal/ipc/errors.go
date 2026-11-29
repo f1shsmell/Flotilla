@@ -68,6 +68,11 @@ const (
 	// CodeAgentBlocked reports a prompt aimed at a session waiting for the
 	// user: injecting text would answer a question nobody saw.
 	CodeAgentBlocked Code = -32017
+	// CodeRoleDenied reports a method the peer's role may not call. The table
+	// lives in the daemon and ships before the first connection that needs
+	// it: a phone's refusal is the daemon's decision, never the client's
+	// good manners.
+	CodeRoleDenied Code = -32018
 )
 
 // CodedError carries a failure's wire identity. The layer that first knows what
