@@ -103,7 +103,10 @@ func relayDialer(server string, insecure bool) relayagent.Dialer {
 		u := scheme + "://" + server + "/agent?th=" + tokenHash
 		dialer := websocket.Dialer{}
 		conn, _, err := dialer.DialContext(ctx, u, nil)
-		return conn, err
+		if err != nil {
+			return nil, fmt.Errorf("dial the relay: %w", err)
+		}
+		return conn, nil
 	}
 }
 

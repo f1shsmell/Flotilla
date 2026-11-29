@@ -439,5 +439,9 @@ func (g *gcmStream) open(wire []byte) ([]byte, error) {
 // reconstructs one end of a committed vector. Production generates keys; only
 // a derivation check replays one.
 func privP256(scalar []byte) (*ecdh.PrivateKey, error) {
-	return ecdh.P256().NewPrivateKey(scalar)
+	priv, err := ecdh.P256().NewPrivateKey(scalar)
+	if err != nil {
+		return nil, fmt.Errorf("build the scalar: %w", err)
+	}
+	return priv, nil
 }

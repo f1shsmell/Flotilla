@@ -62,15 +62,6 @@ type request struct {
 	Notification bool            `json:"-"`
 }
 
-// reply is one JSON-RPC reply the daemon sent.
-type replyMsg struct {
-	ID     json.RawMessage `json:"id"`
-	Result json.RawMessage `json:"result"`
-	Error  json.RawMessage `json:"error,omitempty"`
-	Method string          `json:"method,omitempty"`
-	Params json.RawMessage `json:"params,omitempty"`
-}
-
 // SendControl carries one phone frame into the daemon: a request is called
 // with its own id preserved, a notification is notified.
 func (b *DaemonBridge) SendControl(payload []byte) error {
@@ -82,28 +73,31 @@ func (b *DaemonBridge) SendControl(payload []byte) error {
 		return errors.New("a tunnel frame named no method")
 	}
 	if req.ID == nil {
-		return b.conn.Notify(req.Method, req.Params)
+		if err := b.conn.Notify(req.Method, req.Params); err != nil {
+			return fmt.Errorf("notify %s: %w", req.Method, err)
+		}
+		return nil
 	}
 
-	result, err := b.conn.Call(context.Background(), req.Method, req.Params)
-	if err != nil {
+	result, callErr := b.conn.Call(context.Background(), req.Method, req.Params)
+	if callErr != nil {
 		// The error travels as the protocol's error member, so the phone
 		// reads the same shape a local client would.
 		payload, marshalErr := json.Marshal(map[string]any{
 			"jsonrpc": "2.0",
 			"id":      req.ID,
-			"error":   map[string]any{"code": -32000, "message": err.Error()},
+			"error":   map[string]any{"code": -32000, "message": callErr.Error()},
 		})
 		if marshalErr == nil {
 			b.deliver(payload)
 			return nil
 		}
-		return err
+		return fmt.Errorf("call %s: %w", req.Method, callErr)
 	}
 	payload, marshalErr := json.Marshal(map[string]any{
 		"jsonrpc": "2.0",
 		"id":      req.ID,
-		"result":  json.RawMessage(result),
+		"result":  result,
 	})
 	if marshalErr != nil {
 		return fmt.Errorf("encode the reply: %w", marshalErr)

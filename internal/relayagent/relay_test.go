@@ -56,8 +56,8 @@ func newFakeRelay() *fakeRelay {
 				tokenHash = TokenHash(parts[1])
 			}
 		}
-		switch {
-		case req.URL.Path == "/agent":
+		switch req.URL.Path {
+		case "/agent":
 			r.mu.Lock()
 			r.agents[tokenHash] = conn
 			r.dialCount++
