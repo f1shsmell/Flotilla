@@ -104,6 +104,7 @@ export const constants = {
     MinProtocolVersion: "1",
     ProtocolVersion: "1",
     QueueDepth: "64",
+    TCP: "tcp",
     TokenSize: "32",
   },
   schedule: {
