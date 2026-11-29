@@ -3,6 +3,7 @@ package daemon
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -91,7 +92,11 @@ func runDaemonWith(t *testing.T, cfg Config) *Daemon {
 func runDaemonSpawning(t *testing.T, cfg Config, spawn Spawner) *Daemon {
 	t.Helper()
 
-	cfg.Log = discardLogger()
+	if os.Getenv("FLT_TEST_DAEMON_LOG") == "1" {
+		cfg.Log = slog.New(slog.NewTextHandler(os.Stderr, nil))
+	} else {
+		cfg.Log = discardLogger()
+	}
 	d := New(cfg, spawn)
 
 	ctx, cancel := context.WithCancel(context.Background())

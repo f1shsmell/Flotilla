@@ -3,9 +3,11 @@ package daemon
 import (
 	"context"
 	"encoding/json"
+	"errors"
 
 	"github.com/f1shsmell/flotilla/internal/ipc"
 	"github.com/f1shsmell/flotilla/internal/session"
+	"github.com/f1shsmell/flotilla/internal/store"
 )
 
 // questionEntry is what one session waits on: the host connection that asked,
@@ -161,6 +163,15 @@ func (d *Daemon) hostHooks(id session.ID) HostHooks {
 func (d *Daemon) recordState(id session.ID, owner *ipc.Conn, state session.State) {
 	if !state.Valid() {
 		return
+	}
+
+	// The state is the restart's hint, persisted beside the transcript: a
+	// session that was working or blocked when the machine went down is what
+	// ACP resume can rebuild. A failed write is a warning, not a broken fleet.
+	if d.state != nil {
+		if err := d.state.SetTranscriptState(context.Background(), string(id), string(state)); err != nil && !errors.Is(err, store.ErrNoMeta) {
+			d.cfg.Log.Warn("cannot record a session's state", "session", id, "err", err.Error())
+		}
 	}
 
 	d.mu.Lock()

@@ -265,6 +265,11 @@ type TranscriptMeta struct {
 	Dir     string    `json:"dir,omitempty"`
 	Started time.Time `json:"started,omitempty"`
 	Ended   time.Time `json:"ended,omitempty"`
+	// State is the lifecycle the daemon last recorded, which is what decides
+	// whether a restart rebuilds the session: working or blocked means the
+	// agent was mid-work when the machine went down, and ACP resume can pick
+	// that conversation back up.
+	State string `json:"state,omitempty"`
 }
 
 // WriteTranscriptMeta stores m, replacing any earlier copy.
@@ -277,15 +282,30 @@ func (s *Store) WriteTranscriptMeta(ctx context.Context, m TranscriptMeta) error
 	defer s.mu.Unlock()
 
 	if _, err := s.db.ExecContext(ctx,
-		`INSERT INTO transcript_meta (session_id, mode, command, dir, started, ended)
-		 VALUES (?, ?, ?, ?, ?, ?)
+		`INSERT INTO transcript_meta (session_id, mode, command, dir, started, ended, state)
+		 VALUES (?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT (session_id) DO UPDATE SET
 		   mode = excluded.mode, command = excluded.command, dir = excluded.dir,
-		   started = excluded.started, ended = excluded.ended`,
-		m.ID, m.Mode, m.Command, m.Dir, unixOrZero(m.Started), unixOrZero(m.Ended)); err != nil {
+		   started = excluded.started, ended = excluded.ended, state = excluded.state`,
+		m.ID, m.Mode, m.Command, m.Dir, unixOrZero(m.Started), unixOrZero(m.Ended), m.State); err != nil {
 		return fmt.Errorf("write metadata for session %q: %w", m.ID, err)
 	}
 	return nil
+}
+
+// SetTranscriptState records the lifecycle a session was last seen in. A
+// failure is the caller's to log, not to die on: the state is the restart's
+// hint, never the fleet's truth.
+func (s *Store) SetTranscriptState(ctx context.Context, id string, state string) error {
+	meta, err := s.ReadTranscriptMeta(ctx, id)
+	if err != nil {
+		return err
+	}
+	if meta.State == state {
+		return nil
+	}
+	meta.State = state
+	return s.WriteTranscriptMeta(ctx, meta)
 }
 
 // ReadTranscriptMeta returns the metadata stored for one session.
@@ -300,9 +320,9 @@ func (s *Store) readMetaLocked(ctx context.Context, id string) (TranscriptMeta, 
 	var m TranscriptMeta
 	var started, ended int64
 	err := s.db.QueryRowContext(ctx,
-		`SELECT session_id, mode, command, dir, started, ended
+		`SELECT session_id, mode, command, dir, started, ended, state
 		   FROM transcript_meta WHERE session_id = ?`, id).
-		Scan(&m.ID, &m.Mode, &m.Command, &m.Dir, &started, &ended)
+		Scan(&m.ID, &m.Mode, &m.Command, &m.Dir, &started, &ended, &m.State)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		return TranscriptMeta{}, ErrNoMeta

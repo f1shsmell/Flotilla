@@ -718,6 +718,12 @@ func (d *Daemon) startBackground() {
 			}()
 		}
 
+		// The restart rebuild runs before anything that presents the fleet: a
+		// candidate decided after the first status poll would show as
+		// finished for a moment, which is exactly the lie the rebuild exists
+		// to stop.
+		d.recoverACP(ctx)
+
 		if d.remotes != nil {
 			d.remotes.Start()
 		}

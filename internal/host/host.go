@@ -64,6 +64,10 @@ type Config struct {
 	// resumed. Zero value means the agent declared none, which is the cautious
 	// path rather than a guess.
 	Adapter adapters.Adapter
+	// ResumeID names the ACP conversation this host reopens at launch instead
+	// of starting a new one. It is the restart rebuild's mechanism: the agent
+	// process is new, the conversation is not. Empty starts fresh.
+	ResumeID session.ID
 	// SeqBase is the host number the first update continues from; zero starts at 1.
 	SeqBase uint64
 	// Ctx is the parent context for the agent process. It is detached from the

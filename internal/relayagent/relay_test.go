@@ -217,7 +217,7 @@ func TestTheLaneCarriesADaemonStatusFromPhoneToDaemonAndBack(t *testing.T) {
 
 	agent := NewAgent([]DeviceCredential{{Name: "pixel 9", Code: code}},
 		relay.dialAgent,
-		func(ctx context.Context) (DaemonConn, error) { return daemon, nil },
+		func(context.Context) (DaemonConn, error) { return daemon, nil },
 		nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

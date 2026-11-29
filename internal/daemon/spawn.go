@@ -57,6 +57,10 @@ type SpawnRequest struct {
 	MCPCommand string
 	// Parent is the session that asked for this one; empty for a person's start.
 	Parent session.ID
+	// ResumeID names the ACP conversation this host reopens instead of
+	// starting a new one. It is the restart rebuild's whole mechanism: the
+	// agent process is new, the conversation is not.
+	ResumeID session.ID
 }
 
 // recordPollInterval is how often a spawn waits for the host record. It is
@@ -162,6 +166,9 @@ func spawnArgs(req SpawnRequest) ([]string, error) {
 	}
 	if req.Parent != "" {
 		args = append(args, "--parent", string(req.Parent))
+	}
+	if req.ResumeID != "" {
+		args = append(args, "--resume", string(req.ResumeID))
 	}
 	if !req.Adapter.Empty() {
 		// The definition travels as JSON on the command line rather than in a

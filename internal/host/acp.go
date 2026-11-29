@@ -137,7 +137,7 @@ func (h *Host) acpConfig() acp.Config {
 // startACP opens an ACP conversation for this host. Policy zero is Supervised,
 // so a caller that names none gets the cautious one.
 func (h *Host) startACP(ctx context.Context) error {
-	sess, err := acp.Open(ctx, h.acpLaunch(""), h.acpConfig())
+	sess, err := acp.Open(ctx, h.acpLaunch(string(h.cfg.ResumeID)), h.acpConfig())
 	if err != nil {
 		return fmt.Errorf("open the acp connection: %w", err)
 	}
