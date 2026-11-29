@@ -400,11 +400,15 @@ export const wireTypes = {
     "started": { go: "Started", type: "time.Time", optional: true },
   },
   "session.AttachRequest": {
+    "after": { go: "After", type: "uint64", optional: true },
     "id": { go: "ID", type: "ID" },
+    "tail": { go: "Tail", type: "int", optional: true },
   },
   "session.AttachResponse": {
     "history": { go: "History", type: "[]UpdateMessage", optional: true },
     "history_more": { go: "HistoryMore", type: "bool", optional: true },
+    "history_newest_seq": { go: "HistoryNewestSeq", type: "uint64", optional: true },
+    "history_oldest_seq": { go: "HistoryOldestSeq", type: "uint64", optional: true },
     "id": { go: "ID", type: "ID" },
     "info": { go: "Info", type: "Info" },
     "surface": { go: "Surface", type: "[]Control", optional: true },
@@ -462,6 +466,8 @@ export const wireTypes = {
   },
   "session.HistoryResponse": {
     "more": { go: "More", type: "bool", optional: true },
+    "newest_seq": { go: "NewestSeq", type: "uint64", optional: true },
+    "oldest_seq": { go: "OldestSeq", type: "uint64", optional: true },
     "updates": { go: "Updates", type: "[]UpdateMessage" },
   },
   "session.Info": {

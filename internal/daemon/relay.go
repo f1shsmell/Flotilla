@@ -287,7 +287,10 @@ func (d *Daemon) attachClient(ctx context.Context, peer *ipc.Conn, params json.R
 	// what it does not hold the client does not hold either — the stored log
 	// trims its oldest half, so a long-lived client can receive a sequence past
 	// the one it last saw and must record that hole rather than hide it.
-	history, more, err := d.readHistory(req.ID, session.HistoryRequest{})
+	history, more, span, err := d.readHistory(req.ID, session.HistoryRequest{
+		After: req.After,
+		Tail:  req.Tail,
+	})
 	if err != nil {
 		// A transcript that cannot be read is worth a warning, not a refusal:
 		// the live stream still works, and the window starts with what arrives.
@@ -297,11 +300,13 @@ func (d *Daemon) attachClient(ctx context.Context, peer *ipc.Conn, params json.R
 	d.cfg.Log.Info("client attached to a session", "session", req.ID, "peer", peer.Peer())
 
 	return session.AttachResponse{
-		ID:          req.ID,
-		Info:        att.Info,
-		History:     history,
-		HistoryMore: more,
-		Surface:     d.readSurface(req.ID, att.Conn),
+		ID:               req.ID,
+		Info:             att.Info,
+		History:          history,
+		HistoryMore:      more,
+		HistoryOldestSeq: span.oldest,
+		HistoryNewestSeq: span.newest,
+		Surface:          d.readSurface(req.ID, att.Conn),
 	}, nil
 }
 

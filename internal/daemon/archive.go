@@ -117,7 +117,7 @@ func (d *Daemon) archive(params json.RawMessage) (any, error) {
 		recorded = false
 	}
 
-	updates, more, err := d.readHistory(req.ID, session.HistoryRequest{Tail: archiveTail})
+	updates, more, _, err := d.readHistory(req.ID, session.HistoryRequest{Tail: archiveTail})
 	if err != nil {
 		return nil, err
 	}
