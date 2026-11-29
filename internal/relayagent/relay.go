@@ -330,6 +330,8 @@ func newTunnel(dial DaemonConnector, code, deviceName string, logger *slog.Logge
 		daemon:     daemon,
 		logger:     logger,
 		deviceCode: code,
+		deviceName: deviceName,
+		onDevice:   onDevice,
 		ready:      make(chan struct{}),
 	}
 	// The agent answers phones, so the tunnel's E2E session is the responder.
