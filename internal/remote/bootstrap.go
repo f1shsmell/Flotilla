@@ -202,13 +202,10 @@ func locateBinary(ctx context.Context, runner SSHRunner, target string, os kindO
 	default:
 		command = "command -v flt-daemon"
 	}
-	// A probe that fails reads as "not installed", which is the reason an
-	// install happens; the caller distinguishes that from a broken machine by
-	// the install's own answer.
-	out, err := runner.Run(ctx, target, command)
-	if err != nil {
-		return "", nil
-	}
+	// The error is deliberately dropped: a failed locate reads as "not
+	// installed", which is exactly the reason an install happens next. The
+	// install's own answer is what reports a broken machine.
+	out, _ := runner.Run(ctx, target, command)
 	return out, nil
 }
 
