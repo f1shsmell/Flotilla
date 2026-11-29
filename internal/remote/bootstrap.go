@@ -406,7 +406,11 @@ func portOfAddr(addr string) int {
 }
 
 func osStat(path string) (os.FileInfo, error) {
-	return os.Stat(path)
+	info, err := os.Stat(path)
+	if err != nil {
+		return nil, fmt.Errorf("stat %s: %w", path, err)
+	}
+	return info, nil
 }
 
 // slugOf names one workspace's files on disk: a readable prefix and a hash of
