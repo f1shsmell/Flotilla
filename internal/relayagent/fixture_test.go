@@ -70,7 +70,7 @@ func TestRelayKitFixtureInterop(t *testing.T) {
 	// The driver starts the fixture relay, prints PORT=<n>, then speaks for
 	// the phone: CODE registers it, SEAL sends one E2E frame, and every agent
 	// frame comes back on stdout as AGENT Frame <b64>.
-	driver := exec.Command(node, "relay-driver.mjs")
+	driver := exec.CommandContext(installCtx, node, "relay-driver.mjs")
 	driver.Dir = workdir
 	stdout, err := driver.StdoutPipe()
 	if err != nil {
