@@ -76,7 +76,7 @@ func (d *Daemon) remoteBootstrap(params json.RawMessage) (remote.Status, error) 
 	}
 	def, err := d.remotes.Find(req.Name)
 	if err != nil {
-		return remote.Status{}, err
+		return remote.Status{}, fmt.Errorf("find the remote: %w", err)
 	}
 
 	binaries := req.Binaries
@@ -91,7 +91,7 @@ func (d *Daemon) remoteBootstrap(params json.RawMessage) (remote.Status, error) 
 		StartTimeout: bootstrapTimeout,
 	})
 	if err != nil {
-		return remote.Status{}, err
+		return remote.Status{}, fmt.Errorf("bootstrap %s: %w", def.Name, err)
 	}
 	if err := d.remotes.WriteToken(def.Name, result.Token); err != nil {
 		return remote.Status{}, fmt.Errorf("record the far token: %w", err)

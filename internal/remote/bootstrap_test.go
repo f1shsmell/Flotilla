@@ -76,8 +76,8 @@ func TestABootstrapProbesInstallsStartsAndReadsBack(t *testing.T) {
 	cfg := aBootstrapConfig(t)
 
 	// The daemon reports its port once the start command ran.
-	runner.responses["type "+quoteRemote(osWindows, serveRecordPath(osWindows, `C:\Users\dev`, cfg.Workspace, "stable"))] =
-		`{"addr":"127.0.0.1:48231"}`
+	record := serveRecordPath(osWindows, `C:\Users\dev`, cfg.Workspace, "stable")
+	runner.responses["type "+quoteRemote(osWindows, record)] = `{"addr":"127.0.0.1:48231"}`
 	tokenPath := tokenRecordPath(osWindows, `C:\Users\dev`, "stable")
 	runner.responses["type "+quoteRemote(osWindows, tokenPath)] = "far-token\n"
 
@@ -181,7 +181,7 @@ func decodeUTF16LE(t *testing.T, encoded string) string {
 
 func TestASlugSeparatesWorkspacesThatShareAFolderName(t *testing.T) {
 	first := slugOf(`C:\srv\app`)
-	second := slugOf(`D:\other\app`)
+	second := slugOf(`D:\projects\app`)
 	if first == second {
 		t.Fatalf("two different workspaces slug to %q", first)
 	}

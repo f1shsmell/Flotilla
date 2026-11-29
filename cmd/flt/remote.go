@@ -162,7 +162,7 @@ func remoteBootstrap(args []string, channel string, asJSON bool, out io.Writer) 
 	}
 	status, err := client.BootstrapRemote(ctx, fs.Arg(0), *binaries)
 	if err != nil {
-		return err
+		return fmt.Errorf("bootstrap the remote: %w", err)
 	}
 	if asJSON {
 		return printJSON(out, status, "encode the remote")
