@@ -160,6 +160,7 @@ func (d *Daemon) devicePair(params json.RawMessage) (remote.DevicePairing, error
 	if err != nil {
 		return remote.DevicePairing{}, fmt.Errorf("pair the device: %w", err)
 	}
+	d.WakeRelaySupervisor()
 	return pairing, nil
 }
 
@@ -171,6 +172,7 @@ func (d *Daemon) deviceRemove(params json.RawMessage) error {
 	if err := d.remotes.RemoveDevice(req.ID); err != nil {
 		return fmt.Errorf("remove the device: %w", err)
 	}
+	d.WakeRelaySupervisor()
 	return nil
 }
 
@@ -178,5 +180,6 @@ func (d *Daemon) resetDevices() error {
 	if err := d.remotes.ResetDevices(); err != nil {
 		return fmt.Errorf("reset the devices: %w", err)
 	}
+	d.WakeRelaySupervisor()
 	return nil
 }
