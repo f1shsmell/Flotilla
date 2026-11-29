@@ -65,8 +65,7 @@ func TestTheLANLaneCarriesAHandshakeAndAFrame(t *testing.T) {
 	}()
 
 	frames := make(chan []byte, 8)
-	var session *Session
-	session = NewSession(RoleInitiator, code,
+	session := NewSession(RoleInitiator, code,
 		func(text string, wire []byte) {
 			var err error
 			if text != "" {
@@ -129,17 +128,6 @@ func TestTheLANLaneCarriesAHandshakeAndAFrame(t *testing.T) {
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-}
-
-func splitHostPortStr(hostport string) (string, string, error) {
-	i := len(hostport) - 1
-	for i >= 0 && hostport[i] != ':' {
-		i--
-	}
-	if i < 0 {
-		return "", "", errors.New("no port")
-	}
-	return hostport[:i], hostport[i+1:], nil
 }
 
 // A machine with only loopback has no lane: the listener says so rather than
