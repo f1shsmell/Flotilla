@@ -235,10 +235,10 @@ func installBinaries(ctx context.Context, runner SSHRunner, cfg BootstrapConfig,
 	daemonRemote := path.Join(dir, "flt-daemon"+suffix)
 	hostRemote := path.Join(dir, "flt-session-host"+suffix)
 	if err := runner.Copy(ctx, cfg.Target, daemonLocal, quoteRemote(os, daemonRemote)); err != nil {
-		return "", "", err
+		return "", "", fmt.Errorf("copy the daemon: %w", err)
 	}
 	if err := runner.Copy(ctx, cfg.Target, hostLocal, quoteRemote(os, hostRemote)); err != nil {
-		return "", "", err
+		return "", "", fmt.Errorf("copy the host: %w", err)
 	}
 	return daemonRemote, hostRemote, nil
 }
