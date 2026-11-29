@@ -96,6 +96,12 @@ pieces it runs on, and the inbox that surfaces what waits on a person.
   known_hosts file with strict checking, and a change is a refusal with an
   explicit `flt remote trust` path back. The system's own known_hosts stays
   the read-only reference.
+- **The fleet is grouped by machine.** The sidebar renders one header per
+  (host, workspace) — "This machine" first, then each remote the daemon
+  watches — with the link's six states on the head and what broke beside
+  degraded. Grouping never re-sorts: the attention order crosses segment
+  headers unchanged, and a segment whose link is not live shows every session
+  it holds as unknown rather than borrowing the last thing it saw.
 - **A state database.** Everything the daemon keeps now lives in one SQLite file
   under `$FLT_HOME/sessions/state.db`: the event log, the projections readers
   query, the receipts of effects already applied, the outbox of effects still

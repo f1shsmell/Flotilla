@@ -12,7 +12,7 @@ import { NewSessionForm } from "./components/NewSessionForm";
 import { RefreshButton } from "./components/RefreshButton";
 import { SessionView } from "./components/SessionView";
 import { StatusBar } from "./components/StatusBar";
-import { mainEmpty, promptRoute, watchedFinish, windowTitle } from "./fleetView";
+import { asLink, machineGroups, mainEmpty, promptRoute, watchedFinish, windowTitle } from "./fleetView";
 import {
   addPermission,
   answerPermission,
@@ -34,6 +34,9 @@ import {
   type SessionState,
   type StartRequest,
   type Status,
+  type RemoteStatus,
+  type StatusEntry,
+  parseRemoteFleet,
 } from "./store";
 
 interface WireEvent {
@@ -75,6 +78,10 @@ function attachedState(id: string, attached: Attached): SessionState {
 export function App(): React.ReactElement {
   const [fleet, setFleet] = useState<Status | null>(null);
   const [fleetError, setFleetError] = useState<string | null>(null);
+  // The far tier rides the same poll: remotes holds the address book and the
+  // link states, remoteFleets the sessions each live remote's daemon reported.
+  const [remotes, setRemotes] = useState<RemoteStatus[]>([]);
+  const [remoteFleets, setRemoteFleets] = useState<Record<string, StatusEntry[]>>({});
   // agents is the daemon's catalogue. It changes when the user edits a switch,
   // so it is read again after every write rather than patched in the renderer.
   const [agents, setAgents] = useState<AgentListing>({ agents: [], problems: [], registry: [] });
@@ -197,6 +204,16 @@ export function App(): React.ReactElement {
       setFleet(null);
       setFleetError(error instanceof Error ? error.message : String(error));
       retryAt.current = Date.now() + 10000;
+    }
+    // A far tier that does not answer is not the local fleet's failure: its
+    // link states say reconnecting on their own, so the poll keeps what it
+    // last knew instead of clearing the segments.
+    try {
+      const basis = parseRemoteFleet(await window.flotilla.remoteFleet());
+      setRemotes(basis.remotes);
+      setRemoteFleets(basis.fleets);
+    } catch {
+      // The next tick asks again; the segments keep the last honest answer.
     }
   }, []);
 
@@ -875,7 +892,17 @@ export function App(): React.ReactElement {
         ))}
 
         <FleetList
-          sessions={fleet?.sessions ?? []}
+          groups={machineGroups(
+            fleet,
+            remotes.map((remote) => ({
+              name: remote.name,
+              target: remote.target,
+              workspace: remote.workspace,
+              link: asLink(remote.state),
+              broken: [],
+              sessions: remoteFleets[remote.name] ?? [],
+            })),
+          )}
           archived={fleet?.archived ?? []}
           selected={archivedId ?? selected}
           onSelect={(id) => void open(id)}

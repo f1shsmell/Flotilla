@@ -642,3 +642,64 @@ button.link:hover:not(:disabled) {
   align-items: baseline;
   justify-content: space-between;
 }
+
+/* Segments group the fleet by (host, workspace). A header is a separator, not
+   a folding panel: folding would hide a blocked session, and the fleet's one
+   sorting promise is that what needs the user sits highest. The link dot
+   borrows the state colours the cards already use. */
+.fleet-segment {
+  margin-top: var(--sp-4);
+}
+
+.fleet-segment:first-of-type {
+  margin-top: 0;
+}
+
+.segment-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
+  font-size: var(--fs-tiny);
+  color: var(--muted);
+}
+
+.segment-host {
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.segment-link {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.segment-link.link-live {
+  background: var(--ok);
+}
+
+.segment-link.link-degraded,
+.segment-link.link-reconnecting {
+  background: var(--warn);
+}
+
+.segment-link.link-connecting,
+.segment-link.link-idle {
+  background: var(--muted);
+}
+
+.segment-link.link-stopped {
+  background: var(--danger, #b42318);
+}
+
+.segment-badge {
+  font-size: var(--fs-tiny);
+}
+
+.segment-count {
+  margin-left: auto;
+  font-size: var(--fs-tiny);
+}

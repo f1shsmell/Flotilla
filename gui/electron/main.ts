@@ -16,6 +16,8 @@ import {
 } from "./autostart";
 import { STREAM_INPUT, RpcError } from "./wire";
 import { ensure } from "./daemon";
+import { resolvePaths } from "./home";
+import { RemotePool } from "./remotes";
 import { reconnect, type ReconnectTask } from "./reconnect";
 import { Coalescer } from "./stream";
 import { readUiState, saveUiState, type UiState } from "./uiState";
@@ -272,6 +274,47 @@ function dropLink(sessionId: string): void {
 }
 
 function register(): void {
+  // The far tier rides the same channel the local daemon serves: the pool
+  // holds one control connection per remote, dialed through the forward's
+  // loopback port with that daemon's token, and reads the same wire answers.
+  const remotes = new RemotePool({
+    channel,
+    clientId,
+    remoteRoot: resolvePaths(channel).remote,
+  });
+
+  ipcMain.handle("flotilla:remote-fleet", async () => {
+    if (!control || !control.alive) {
+      control = await ensure({ channel, client: clientId });
+    }
+    try {
+      const statuses = await remotes.list(control);
+      const fleets: Record<string, unknown> = {};
+      for (const remote of statuses) {
+        if (!remote.addr) {
+          continue;
+        }
+        try {
+          fleets[remote.name] = {
+            sessions: await remotes.fleet(remote),
+            state: remote.state,
+            addr: remote.addr,
+            workspace: remote.workspace,
+            target: remote.target,
+          };
+        } catch {
+          // A remote that does not answer is part of the answer: its link
+          // state still says reconnecting, and the fleet entry stays absent.
+        }
+      }
+      return { remotes: statuses, fleets };
+    } catch (error) {
+      control?.close();
+      control = null;
+      throw error;
+    }
+  });
+
   ipcMain.handle("flotilla:fleet", async () => {
     // One control connection is reused: the fleet is polled, and a handshake per
     // poll would be noise on the daemon's accept loop.

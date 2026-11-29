@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
 
-import { dirLabel, modeLabel } from "../fleetView";
-import type { ArchivedEntry, Lifecycle, StatusEntry } from "../store";
+import { dirLabel, modeLabel, type MachineSegment } from "../fleetView";
+import type { ArchivedEntry, Lifecycle } from "../store";
 import { IconStop } from "./Icons";
 
 interface Props {
-  sessions: StatusEntry[];
+  // groups are the fleet already grouped by (host, workspace): the sidebar
+  // renders one header per group and the cards between them. The projection
+  // holds the ordering rules; this component only draws them.
+  groups: MachineSegment[];
   // archived are the runs that are over. They render in their own section and
   // never carry a stop control: nothing is running to stop.
   archived: ArchivedEntry[];
@@ -13,6 +16,17 @@ interface Props {
   onSelect: (id: string) => void;
   onStop: (id: string) => void;
   onSelectArchived: (id: string) => void;
+}
+
+// linkLabel names a segment head's link. The words are the six the remote
+// design spells; live says nothing, because a healthy link needs no words.
+function linkLabel(link: MachineSegment["link"]): string {
+  switch (link) {
+    case "live":
+      return "";
+    default:
+      return link;
+  }
 }
 
 // lifecycleClass maps a state to the class that colours it. Unknown and idle
@@ -118,7 +132,7 @@ function StopButton({
 }
 
 export function FleetList({
-  sessions,
+  groups,
   archived,
   selected,
   onSelect,
@@ -128,7 +142,7 @@ export function FleetList({
   // An empty fleet with finished runs is not an empty window: the archive is
   // the only thing a restarted app has to show, and hiding it behind "sessions
   // you start will appear here" would be a lie about work that happened.
-  if (sessions.length === 0 && archived.length === 0) {
+  if (groups.every((group) => group.sessions.length === 0) && archived.length === 0) {
     return (
       <div className="fleet-empty">
         <p className="fleet-empty-title">Sessions you start will appear here.</p>
@@ -139,51 +153,77 @@ export function FleetList({
 
   return (
     <>
-      {sessions.length > 0 ? (
-        <ul className="sessions">
-          {sessions.map((session, index) => (
-            // A row holds two actions, so the row itself is not a button: nested
-            // buttons are invalid, and the stop control must not also select.
-            <li
-              key={session.id}
-              className="session-card-wrap"
-              style={{ "--i": index } as React.CSSProperties}
-            >
-              <button
-                type="button"
-                className={session.id === selected ? "session-row selected" : "session-row"}
-                onClick={() => onSelect(session.id)}
-              >
-                <span className={`card-rail rail-${session.lifecycle}`} aria-hidden="true" />
-                <span className="card-main">
-                  <span className="card-top">
-                    <span className="session-id">{session.id}</span>
-                    <span className={lifecycleClass(session.lifecycle)}>
-                      <span className="badge-dot" aria-hidden="true" />
-                      {session.lifecycle}
-                    </span>
-                  </span>
-                  <span className="card-meta">
-                    <span className="chip">{modeLabel(session.mode)}</span>
-                    {dirLabel(session.dir) ? (
-                      <span className="chip chip-dir" title={session.dir}>
-                        {dirLabel(session.dir)}
+      {groups.map((group) => (
+        <section
+          key={group.key}
+          className="fleet-segment"
+          aria-label={group.host === "" ? "this machine" : group.host}
+        >
+          <header className="segment-head">
+            <span className={`segment-link link-${group.link}`} aria-hidden="true" />
+            <span className="segment-host">
+              {group.host === "" ? "This machine" : group.host}
+              {group.workspace ? ` · ${dirLabel(group.workspace)}` : ""}
+            </span>
+            {linkLabel(group.link) ? (
+              <span className={`badge segment-badge badge-${group.link}`}>
+                {linkLabel(group.link)}
+                {group.broken.length > 0 ? `: ${group.broken.join("; ")}` : ""}
+              </span>
+            ) : null}
+            <span className="muted segment-count">
+              {group.sessions.length === 0
+                ? "no sessions"
+                : `${group.sessions.length} session${group.sessions.length === 1 ? "" : "s"}`}
+            </span>
+          </header>
+          {group.sessions.length > 0 ? (
+            <ul className="sessions">
+              {group.sessions.map((session, index) => (
+                // A row holds two actions, so the row itself is not a button: nested
+                // buttons are invalid, and the stop control must not also select.
+                <li
+                  key={session.id}
+                  className="session-card-wrap"
+                  style={{ "--i": index } as React.CSSProperties}
+                >
+                  <button
+                    type="button"
+                    className={session.id === selected ? "session-row selected" : "session-row"}
+                    onClick={() => onSelect(session.id)}
+                  >
+                    <span className={`card-rail rail-${session.lifecycle}`} aria-hidden="true" />
+                    <span className="card-main">
+                      <span className="card-top">
+                        <span className="session-id">{session.id}</span>
+                        <span className={lifecycleClass(session.lifecycle)}>
+                          <span className="badge-dot" aria-hidden="true" />
+                          {session.lifecycle}
+                        </span>
                       </span>
-                    ) : null}
-                    <span className="muted mono card-command" title={session.command}>
-                      {session.command}
+                      <span className="card-meta">
+                        <span className="chip">{modeLabel(session.mode)}</span>
+                        {dirLabel(session.dir) ? (
+                          <span className="chip chip-dir" title={session.dir}>
+                            {dirLabel(session.dir)}
+                          </span>
+                        ) : null}
+                        <span className="muted mono card-command" title={session.command}>
+                          {session.command}
+                        </span>
+                        {session.reachable ? null : (
+                          <span className="badge down">unreachable</span>
+                        )}
+                      </span>
                     </span>
-                    {session.reachable ? null : (
-                      <span className="badge down">unreachable</span>
-                    )}
-                  </span>
-                </span>
-              </button>
-              <StopButton id={session.id} onStop={onStop} />
-            </li>
-          ))}
-        </ul>
-      ) : null}
+                  </button>
+                  {group.host === "" ? <StopButton id={session.id} onStop={onStop} /> : null}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </section>
+      ))}
 
       {/* Finished runs sit below the live fleet, under their own heading. They
           are not sessions: the card has no lifecycle and no stop, and opening

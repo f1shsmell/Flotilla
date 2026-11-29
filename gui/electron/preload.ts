@@ -7,6 +7,9 @@ contextBridge.exposeInMainWorld("flotilla", {
   // the DOM. Nothing else sets this.
   smoke: process.env.FLT_GUI_SMOKE === "1",
   fleet: () => ipcRenderer.invoke("flotilla:fleet"),
+  // remoteFleet reads the far tier in one call: the address book with its link
+  // states, and each live remote's own fleet beside it.
+  remoteFleet: () => ipcRenderer.invoke("flotilla:remote-fleet"),
   agents: () => ipcRenderer.invoke("flotilla:agents"),
   setAgent: (request: unknown) => ipcRenderer.invoke("flotilla:agent:set", request),
   start: (request: unknown) => ipcRenderer.invoke("flotilla:start", request),

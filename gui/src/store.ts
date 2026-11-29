@@ -817,20 +817,28 @@ export function parseStatus(raw: unknown): Status {
         last_error: asString(task.last_error),
       };
     }).filter((task) => task.id !== ""),
-    sessions: orderSessions(sessions.map((entry) => {
-      const session = (entry ?? {}) as Record<string, unknown>;
-      return {
-        id: asString(session.id),
-        mode: asString(session.mode, "pty"),
-        host_pid: typeof session.host_pid === "number" ? session.host_pid : 0,
-        command: asString(session.command),
-        dir: asString(session.dir),
-        lifecycle: asLifecycle(session.state),
-        reachable: asBoolean(session.reachable),
-        protected: asBoolean(session.protected),
-        steer: asBoolean(session.steer),
-      };
-    })),
+    sessions: orderSessions(sessions.map(parseStatusEntry).filter((s): s is StatusEntry => s !== null)),
+  };
+}
+
+// parseStatusEntry reads one fleet row. A row with no id is not a session; a
+// remote fleet shares this reader, because both daemons speak one wire.
+function parseStatusEntry(entry: unknown): StatusEntry | null {
+  const session = (entry ?? {}) as Record<string, unknown>;
+  const id = asString(session.id);
+  if (id === "") {
+    return null;
+  }
+  return {
+    id,
+    mode: asString(session.mode, "pty"),
+    host_pid: typeof session.host_pid === "number" ? session.host_pid : 0,
+    command: asString(session.command),
+    dir: asString(session.dir),
+    lifecycle: asLifecycle(session.state),
+    reachable: asBoolean(session.reachable),
+    protected: asBoolean(session.protected),
+    steer: asBoolean(session.steer),
   };
 }
 
@@ -1099,4 +1107,65 @@ export function controlError(state: SessionState, error: string): SessionState {
 
 export function loseSession(state: SessionState, error?: string): SessionState {
   return { ...state, turn: "lost", error };
+}
+
+// RemoteStatus is one far daemon as the local daemon's remote.list answers it:
+// the definition, its link state, and the loopback address its forward serves.
+export interface RemoteStatus {
+  name: string;
+  target: string;
+  workspace: string;
+  port: number;
+  addr: string;
+  state: string;
+  since: string;
+}
+
+// RemoteFleetBasis is what the window polled in one remote call: the address
+// book with its link states, and each live remote's own fleet. A remote that
+// does not answer has no fleets entry — absence is the honest answer.
+export interface RemoteFleetBasis {
+  remotes: RemoteStatus[];
+  fleets: Record<string, StatusEntry[]>;
+}
+
+function asRemoteStatus(raw: unknown): RemoteStatus | null {
+  if (typeof raw !== "object" || raw === null) {
+    return null;
+  }
+  const row = raw as Record<string, unknown>;
+  if (typeof row.name !== "string" || row.name === "") {
+    return null;
+  }
+  return {
+    name: row.name,
+    target: asString(row.target),
+    workspace: asString(row.workspace),
+    port: typeof row.port === "number" ? row.port : 0,
+    addr: asString(row.addr),
+    state: asString(row.state),
+    since: asString(row.since),
+  };
+}
+
+// parseRemoteFleet reads the window's one far-tier call. A shape this build
+// cannot name degrades to no remotes: an unparseable answer must not read as
+// "no machines configured".
+export function parseRemoteFleet(raw: unknown): RemoteFleetBasis {
+  if (typeof raw !== "object" || raw === null) {
+    return { remotes: [], fleets: {} };
+  }
+  const body = raw as Record<string, unknown>;
+  const remotes = Array.isArray(body.remotes)
+    ? body.remotes.map(asRemoteStatus).filter((r): r is RemoteStatus => r !== null)
+    : [];
+  const fleets: Record<string, StatusEntry[]> = {};
+  if (typeof body.fleets === "object" && body.fleets !== null) {
+    for (const [name, sessions] of Object.entries(body.fleets as Record<string, unknown>)) {
+      if (Array.isArray(sessions)) {
+        fleets[name] = sessions.map(parseStatusEntry).filter((s): s is StatusEntry => s !== null);
+      }
+    }
+  }
+  return { remotes, fleets };
 }
