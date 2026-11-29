@@ -1,0 +1,30 @@
+{
+  "name": "flotilla-phone",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Flotilla phone client: the fleet in your pocket, gated by the daemon's phone role",
+  "type": "module",
+  "scripts": {
+    "lint": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@capacitor/core": "^8.6.3",
+    "@hsinsekai-nanami/client": "^0.2.4",
+    "@hsinsekai-nanami/core": "^0.2.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.0"
+  },
+  "author": {
+    "name": "f1shsmell"
+  }
+}

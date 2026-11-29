@@ -102,6 +102,17 @@ pieces it runs on, and the inbox that surfaces what waits on a person.
   degraded. Grouping never re-sorts: the attention order crosses segment
   headers unchanged, and a segment whose link is not live shows every session
   it holds as unknown rather than borrowing the last thing it saw.
+- **The phone shell exists.** A Capacitor project under `phone/`: the pairing
+  screen reads the desktop's `flotilla://pair/v1` link and shows the grouped
+  code to compare by eye; the three entries — fleet, what waits on the phone,
+  and dispatch into a served workspace — are views over the daemon's own
+  wire, spoken through relay-kit's E2E client with the tunnel's plaintext.
+  The bottom bar names the three, the link state rides the header, and
+  nothing else is offered: the daemon's phone-role table refuses everything
+  else and the shell does not draw a button the wire would refuse. The
+  native build is the honest gap — the web bundle compiles and its logic is
+  tested headless; the Android platform needs tooling this environment does
+  not have.
 - **A state database.** Everything the daemon keeps now lives in one SQLite file
   under `$FLT_HOME/sessions/state.db`: the event log, the projections readers
   query, the receipts of effects already applied, the outbox of effects still
