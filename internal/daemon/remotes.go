@@ -98,7 +98,7 @@ func (d *Daemon) remoteBootstrap(params json.RawMessage) (remote.Status, error) 
 	}
 	def.Port = result.Port
 	if err := d.remotes.Set(def); err != nil {
-		return remote.Status{}, err
+		return remote.Status{}, fmt.Errorf("start watching %s: %w", def.Name, err)
 	}
 
 	list := d.remotes.List()
