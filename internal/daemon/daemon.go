@@ -57,6 +57,17 @@ type Config struct {
 	// RemoteDir holds the far tier's address book, tokens and managed
 	// known_hosts. Empty means StateDir/remote.
 	RemoteDir string
+	// TCPAddr is a loopback hostport this daemon also serves when set: the
+	// far tier's entry point, reached through an SSH forward by another
+	// machine's clients. Empty serves the pipe alone, as every local install
+	// does. Loopback only — the transport refuses anything wider, and the
+	// token is the only gate a forwarded client passes.
+	TCPAddr string
+	// ServeRecord is the file the chosen tcp port is written to when TCPAddr
+	// is set. The bootstrap that started this daemon reads the port back from
+	// there, because the port was the operating system's to choose. Empty
+	// writes nothing.
+	ServeRecord string
 	// TaskExecutor runs one unattended task. Nil uses the real headless runner;
 	// a test substitutes one so the queue can be drained without starting an
 	// agent.
@@ -303,6 +314,11 @@ type Daemon struct {
 	// remotes is the far tier: the forwards and their supervisors. It dials
 	// nothing until the daemon really serves the channel.
 	remotes *remote.Pool
+
+	// serve is the extra tcp listener the far tier dials through, when this
+	// daemon was started with one. It serves the same handshake and methods
+	// the pipe does.
+	serve ipc.Listener
 }
 
 // New builds a daemon. Call Run to serve.
@@ -489,6 +505,24 @@ func (d *Daemon) Run(ctx context.Context) error {
 	// belong to the daemon holding the lock, not to the one that just lost it.
 	d.startBackground()
 
+	// The far tier's door opens beside the pipe's: same token, same methods,
+	// loopback only. The port is the operating system's to choose, and the
+	// serve record is how the bootstrap that started this daemon learns it.
+	if d.cfg.TCPAddr != "" {
+		tcp, err := ipc.Listen(ipc.Address{Channel: d.cfg.Channel, Name: "daemon", Kind: ipc.TCP, Addr: d.cfg.TCPAddr}, d.cfg.StateDir)
+		if err != nil {
+			return fmt.Errorf("listen on tcp %s: %w", d.cfg.TCPAddr, err)
+		}
+		d.serve = tcp
+		go d.acceptLoop(tcp)
+		if d.cfg.ServeRecord != "" {
+			if err := writeServeRecord(d.cfg.ServeRecord, tcp.Address().Addr); err != nil {
+				d.cfg.Log.Warn("cannot write the serve record", "err", err.Error())
+			}
+		}
+		d.cfg.Log.Info("daemon serving the far tier", "addr", tcp.Address().String())
+	}
+
 	go func() {
 		<-ctx.Done()
 		_ = l.Close()
@@ -505,31 +539,67 @@ func (d *Daemon) Run(ctx context.Context) error {
 			}
 			return fmt.Errorf("accept on %s: %w", d.addr, err)
 		}
-
-		// The handshake runs off the loop: while it is being served the pipe has
-		// no pending instance, and a client dialling in that window is told the
-		// endpoint does not exist.
-		go func(nc net.Conn) {
-			conn, err := ipc.Serve(nc, ipc.Config{
-				Token:   d.cfg.Token,
-				Role:    "daemon",
-				Handler: d.handleCall,
-				OnData:  d.clientData,
-			})
-			if err != nil {
-				d.cfg.Log.Warn("rejected an ipc client", "err", err.Error())
-				return
-			}
-			d.cfg.Log.Info("client connected", "peer", conn.Peer())
-
-			// The window's name is what the per-client seen map is keyed by, and it is
-			// remembered for as long as the daemon runs — bounded by a table
-			// size, not by connection lifetime. A poll that failed and
-			// reconnected must not turn a turn the user already read back into
-			// an unread badge.
-			d.relay.track(conn.Client())
-		}(nc)
+		d.serveClient(nc)
 	}
+}
+
+// acceptLoop serves one extra listener until it closes: the far tier's door.
+// A close is not an error to report — the owner shut it, or the daemon is
+// going down, and both end here.
+func (d *Daemon) acceptLoop(l ipc.Listener) {
+	for {
+		nc, err := l.Accept()
+		if err != nil {
+			return
+		}
+		d.serveClient(nc)
+	}
+}
+
+func (d *Daemon) serveClient(nc net.Conn) {
+	// The handshake runs off the loop: while it is being served the pipe has
+	// no pending instance, and a client dialling in that window is told the
+	// endpoint does not exist.
+	go func() {
+		conn, err := ipc.Serve(nc, ipc.Config{
+			Token:   d.cfg.Token,
+			Role:    "daemon",
+			Handler: d.handleCall,
+			OnData:  d.clientData,
+		})
+		if err != nil {
+			d.cfg.Log.Warn("rejected an ipc client", "err", err.Error())
+			return
+		}
+		d.cfg.Log.Info("client connected", "peer", conn.Peer())
+
+		// The window's name is what the per-client seen map is keyed by, and it is
+		// remembered for as long as the daemon runs — bounded by a table
+		// size, not by connection lifetime. A poll that failed and
+		// reconnected must not turn a turn the user already read back into
+		// an unread badge.
+		d.relay.track(conn.Client())
+	}()
+}
+
+// writeServeRecord files the port the operating system chose, so the machine
+// that started this daemon can read it back instead of guessing.
+func writeServeRecord(path, addr string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return fmt.Errorf("create the serve record directory: %w", err)
+	}
+	payload, err := json.Marshal(map[string]string{"addr": addr})
+	if err != nil {
+		return fmt.Errorf("encode the serve record: %w", err)
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, payload, 0o600); err != nil {
+		return fmt.Errorf("write the serve record: %w", err)
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		return fmt.Errorf("store the serve record: %w", err)
+	}
+	return nil
 }
 
 // Reattach rebuilds the fleet from the records on disk. A daemon restart costs
@@ -564,6 +634,11 @@ func (d *Daemon) Detach() {
 
 	if d.remotes != nil {
 		d.remotes.Close()
+	}
+
+	if d.serve != nil {
+		_ = d.serve.Close()
+		d.serve = nil
 	}
 
 	d.mu.Lock()

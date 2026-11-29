@@ -1,8 +1,12 @@
 package daemon
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
+	"time"
 
 	"github.com/f1shsmell/flotilla/internal/remote"
 )
@@ -57,6 +61,67 @@ func (d *Daemon) remoteRemove(params json.RawMessage) error {
 		return fmt.Errorf("remove the remote: %w", err)
 	}
 	return nil
+}
+
+// remoteBootstrap sets one far daemon up: find or install the binaries, start
+// it for its workspace, read back the port and the token, and start watching
+// it. The daemon runs this because it owns the pool the result feeds.
+func (d *Daemon) remoteBootstrap(params json.RawMessage) (remote.Status, error) {
+	if d.remotes == nil {
+		return remote.Status{}, errNoRemoteSupport
+	}
+	var req remote.BootstrapRequest
+	if err := json.Unmarshal(params, &req); err != nil {
+		return remote.Status{}, fmt.Errorf("decode the bootstrap request: %w", err)
+	}
+	def, err := d.remotes.Find(req.Name)
+	if err != nil {
+		return remote.Status{}, err
+	}
+
+	binaries := req.Binaries
+	if binaries == "" {
+		binaries = besideExecutable()
+	}
+	result, err := remote.Bootstrap(context.Background(), remote.SSH{}, remote.BootstrapConfig{
+		Target:       def.Target,
+		Workspace:    def.Workspace,
+		Channel:      d.cfg.Channel,
+		BinaryDir:    binaries,
+		StartTimeout: bootstrapTimeout,
+	})
+	if err != nil {
+		return remote.Status{}, err
+	}
+	if err := d.remotes.WriteToken(def.Name, result.Token); err != nil {
+		return remote.Status{}, fmt.Errorf("record the far token: %w", err)
+	}
+	def.Port = result.Port
+	if err := d.remotes.Set(def); err != nil {
+		return remote.Status{}, err
+	}
+
+	list := d.remotes.List()
+	for _, status := range list {
+		if status.Name == def.Name {
+			return status, nil
+		}
+	}
+	return remote.Status{Remote: def, State: remote.StateIdle}, nil
+}
+
+// bootstrapTimeout bounds the wait for a far daemon to report its port. A
+// machine that cannot start a daemon in a minute is a machine to look at.
+const bootstrapTimeout = time.Minute
+
+// besideExecutable is where a release puts the binaries the far machine may
+// need: the daemon's own directory.
+func besideExecutable() string {
+	exe, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	return filepath.Dir(exe)
 }
 
 func (d *Daemon) remoteTrust(params json.RawMessage) (remote.TrustResult, error) {

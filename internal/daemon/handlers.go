@@ -51,6 +51,8 @@ const (
 	MethodRemoteRemove = "remote.remove"
 	// MethodRemoteTrust records a host key decision for one ssh destination.
 	MethodRemoteTrust = "remote.trust"
+	// MethodRemoteBootstrap sets a far daemon up: install, start, read back.
+	MethodRemoteBootstrap = "remote.bootstrap"
 )
 
 func (d *Daemon) handleCall(ctx context.Context, peer *ipc.Conn, method string, params json.RawMessage) (any, error) {
@@ -87,6 +89,8 @@ func (d *Daemon) handleCall(ctx context.Context, peer *ipc.Conn, method string, 
 		return nil, d.remoteRemove(params)
 	case MethodRemoteTrust:
 		return d.remoteTrust(params)
+	case MethodRemoteBootstrap:
+		return d.remoteBootstrap(params)
 	case MethodScheduleTrigger:
 		return d.triggerSchedule(ctx, params)
 	case session.MethodProtect:

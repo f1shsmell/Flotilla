@@ -9,6 +9,7 @@ export const methods = {
     MethodAgentSet: "daemon.agent.set",
     MethodAgents: "daemon.agents",
     MethodRemoteAdd: "remote.add",
+    MethodRemoteBootstrap: "remote.bootstrap",
     MethodRemoteList: "remote.list",
     MethodRemoteRemove: "remote.remove",
     MethodRemoteTrust: "remote.trust",
@@ -329,6 +330,10 @@ export const wireTypes = {
     "target": { go: "Target", type: "string" },
     "token": { go: "Token", type: "string", optional: true },
     "workspace": { go: "Workspace", type: "string" },
+  },
+  "remote.BootstrapRequest": {
+    "binaries": { go: "Binaries", type: "string", optional: true },
+    "name": { go: "Name", type: "string" },
   },
   "remote.RemoveRequest": {
     "name": { go: "Name", type: "string" },
