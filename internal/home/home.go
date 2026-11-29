@@ -20,11 +20,15 @@ const EnvHome = "FLT_HOME"
 type Paths struct {
 	// Root holds everything below it and is what FLT_HOME overrides.
 	Root string
-	// Config, Logs, Sessions and Cache are created on demand by their owner.
+	// Config, Logs, Sessions, Remote and Cache are created on demand by their
+	// owner.
 	Config   string
 	Logs     string
 	Sessions string
-	Cache    string
+	// Remote holds the far tier: the address book, one token per remote, and
+	// the managed known_hosts file every forward is pinned to.
+	Remote string
+	Cache  string
 	// Token is the file holding the IPC connection token, ACL-restricted to
 	// the current user.
 	Token string
@@ -42,6 +46,7 @@ func Resolve(channel string) (Paths, error) {
 		Config:   filepath.Join(root, "config"),
 		Logs:     filepath.Join(root, "logs"),
 		Sessions: filepath.Join(root, "sessions"),
+		Remote:   filepath.Join(root, "remote"),
 		Cache:    filepath.Join(root, "cache"),
 		Token:    filepath.Join(root, "token"),
 	}

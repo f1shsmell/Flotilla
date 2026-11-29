@@ -21,6 +21,7 @@ import (
 	"github.com/f1shsmell/flotilla/internal/ipc"
 	"github.com/f1shsmell/flotilla/internal/orch"
 	"github.com/f1shsmell/flotilla/internal/outbox"
+	"github.com/f1shsmell/flotilla/internal/remote"
 	"github.com/f1shsmell/flotilla/internal/session"
 	"github.com/f1shsmell/flotilla/internal/store"
 )
@@ -53,6 +54,9 @@ type Config struct {
 	// the default: a host that accepts the pipe and then stops answering must
 	// not hold the scan, which runs before the daemon listens.
 	AttachTimeout time.Duration
+	// RemoteDir holds the far tier's address book, tokens and managed
+	// known_hosts. Empty means StateDir/remote.
+	RemoteDir string
 	// TaskExecutor runs one unattended task. Nil uses the real headless runner;
 	// a test substitutes one so the queue can be drained without starting an
 	// agent.
@@ -295,6 +299,10 @@ type Daemon struct {
 	bgStop  sync.Once
 	// agents is the catalogue this machine can offer; it holds no handles.
 	agents *agent.Catalog
+
+	// remotes is the far tier: the forwards and their supervisors. It dials
+	// nothing until the daemon really serves the channel.
+	remotes *remote.Pool
 }
 
 // New builds a daemon. Call Run to serve.
@@ -335,11 +343,17 @@ func New(cfg Config, spawn Spawner) *Daemon {
 		}
 	}
 
+	remoteDir := cfg.RemoteDir
+	if remoteDir == "" {
+		remoteDir = filepath.Join(cfg.StateDir, "remote")
+	}
+
 	d := &Daemon{
-		cfg:   cfg,
-		reg:   session.NewRegistry(cfg.StateDir),
-		addr:  ipc.Address{Channel: cfg.Channel, Name: "daemon"},
-		spawn: spawn,
+		cfg:     cfg,
+		reg:     session.NewRegistry(cfg.StateDir),
+		addr:    ipc.Address{Channel: cfg.Channel, Name: "daemon"},
+		remotes: remote.NewPool(remoteDir, "daemon", cfg.Log),
+		spawn:   spawn,
 		// A frame that could not be delivered is worth a debug line: the client
 		// learns from its own connection closing, and this is what a postmortem
 		// reads when it asks why one window stopped updating.
@@ -548,6 +562,10 @@ func (d *Daemon) Detach() {
 	// takes, so a daemon that never listened shuts down the same way.
 	d.stopBackground()
 
+	if d.remotes != nil {
+		d.remotes.Close()
+	}
+
 	d.mu.Lock()
 	fleet := d.fleet
 	d.fleet = Fleet{}
@@ -623,6 +641,10 @@ func (d *Daemon) startBackground() {
 					d.recordLoopFailure("schedules", err)
 				}
 			}()
+		}
+
+		if d.remotes != nil {
+			d.remotes.Start()
 		}
 
 		if d.cfg.ReclaimIdle > 0 {

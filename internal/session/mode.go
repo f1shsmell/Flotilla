@@ -87,6 +87,13 @@ const MethodSeen = "session.seen"
 // connection it forwards to the host, which reaches the same end.
 const MethodStop = "session.stop"
 
+// MethodDaemonStatus reports the fleet a daemon serves. It lives beside the
+// session methods because it is wire surface a remote supervisor probes: the
+// remote tier dials another machine's daemon and asks exactly this, so the
+// name must be owned by the wire, not by the daemon package a remote import
+// would cycle with.
+const MethodDaemonStatus = "daemon.status"
+
 // StopRequest names the session to end.
 type StopRequest struct {
 	ID ID `json:"id"`
