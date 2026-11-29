@@ -83,6 +83,16 @@ func run(args []string, out io.Writer) error {
 		relayDialer(*relay, *insecure),
 		daemonConnector(paths),
 		logger)
+	// A confirmed handshake is the last-seen fact the manager page shows.
+	agent.OnDevice(func(name string) {
+		book := remote.NewDeviceBook(paths.Remote)
+		for _, device := range book.List() {
+			if device.Name == name {
+				_ = book.Touch(device.ID)
+				return
+			}
+		}
+	})
 
 	logger.Info("relay agent starting", "devices", len(credentials), "relay", *relay)
 	agent.Run(ctx)

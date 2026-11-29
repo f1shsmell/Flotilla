@@ -60,6 +60,10 @@ type Agent struct {
 	dial    DaemonConnector
 	devices []DeviceCredential
 	logger  *slog.Logger
+	// onDevice fires when a tunnel's handshake confirms, naming the device
+	// whose code proved itself. The agent's owner records the last-seen fact
+	// from it; the callback must not block.
+	onDevice func(name string)
 }
 
 // DeviceCredential is one paired device as the agent serves it.
@@ -76,6 +80,9 @@ func NewAgent(devices []DeviceCredential, relay Dialer, dial DaemonConnector, lo
 	}
 	return &Agent{devices: devices, relay: relay, dial: dial, logger: logger}
 }
+
+// OnDevice installs the confirmed-device callback.
+func (a *Agent) OnDevice(fn func(name string)) { a.onDevice = fn }
 
 // Run serves every device until the context ends. Each device's lane runs
 // independently: one relay being down never silences another device's link.
@@ -136,7 +143,7 @@ func (a *Agent) serveOnce(ctx context.Context, device DeviceCredential) error {
 		return err
 	}
 
-	tunnels := newTunnelSet(a.dial, device.Code, a.logger)
+	tunnels := newTunnelSet(a.dial, device.Code, device.Name, a.logger, a.onDevice)
 	defer tunnels.closeAll()
 
 	// The heartbeat is a writer only; the read loop below owns every read on
@@ -200,15 +207,17 @@ func register(conn *websocket.Conn, tokenHash, name string) error {
 // tunnelSet holds the tunnels one relay connection carries. One connection
 // serves one device, so every tunnel here shares that device's code.
 type tunnelSet struct {
-	dial   DaemonConnector
-	code   string
-	logger *slog.Logger
-	mu     sync.Mutex
-	open   map[string]*tunnel
+	dial       DaemonConnector
+	code       string
+	deviceName string
+	logger     *slog.Logger
+	onDevice   func(string)
+	mu         sync.Mutex
+	open       map[string]*tunnel
 }
 
-func newTunnelSet(dial DaemonConnector, code string, logger *slog.Logger) *tunnelSet {
-	return &tunnelSet{dial: dial, code: code, logger: logger, open: make(map[string]*tunnel)}
+func newTunnelSet(dial DaemonConnector, code, deviceName string, logger *slog.Logger, onDevice func(string)) *tunnelSet {
+	return &tunnelSet{dial: dial, code: code, deviceName: deviceName, logger: logger, onDevice: onDevice, open: make(map[string]*tunnel)}
 }
 
 // deliver routes one relay message. A wopen starts a tunnel; a wmsg feeds
@@ -228,7 +237,7 @@ func (t *tunnelSet) deliver(conn *websocket.Conn, payload []byte) error {
 	_ = json.Unmarshal(payload, &frame)
 	switch frame.T {
 	case "wopen":
-		tunnel, err := newTunnel(t.dial, t.code, t.logger, frame.ID, conn)
+		tunnel, err := newTunnel(t.dial, t.code, t.deviceName, t.logger, frame.ID, conn, t.onDevice)
 		if err != nil {
 			t.drop(frame.ID)
 			sendTunnelErr(conn, frame.ID, err.Error())
@@ -299,6 +308,8 @@ type tunnel struct {
 	daemon     DaemonConn
 	logger     *slog.Logger
 	deviceCode string
+	deviceName string
+	onDevice   func(string)
 	ready      chan struct{}
 	mu         sync.Mutex
 	closed     bool
@@ -308,7 +319,7 @@ type tunnel struct {
 // that cannot confirm in a minute is not carrying anything worth keeping.
 const handshakeWait = time.Minute
 
-func newTunnel(dial DaemonConnector, code string, logger *slog.Logger, id string, conn *websocket.Conn) (*tunnel, error) {
+func newTunnel(dial DaemonConnector, code, deviceName string, logger *slog.Logger, id string, conn *websocket.Conn, onDevice func(string)) (*tunnel, error) {
 	daemon, err := dial(context.Background())
 	if err != nil {
 		return nil, fmt.Errorf("open the daemon connection: %w", err)
