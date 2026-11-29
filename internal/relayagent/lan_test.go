@@ -44,7 +44,8 @@ func TestTheLANLaneCarriesAHandshakeAndAFrame(t *testing.T) {
 		t.Fatal("the lane named no address")
 	}
 
-	conn, err := net.Dial("tcp", lane.Addr())
+	var dialer net.Dialer
+	conn, err := dialer.DialContext(context.Background(), "tcp", lane.Addr())
 	if err != nil {
 		t.Fatalf("dial the lane: %v", err)
 	}
