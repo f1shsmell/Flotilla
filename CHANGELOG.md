@@ -12,7 +12,8 @@ covered by the compatibility promises in VERSIONING.md.
 ## [Unreleased]
 
 Scope is the close of M2's third tranche: the domestic wave of agents as data,
-and the pack format their community ships in.
+the pack format their community ships in, and the first half of the remote
+tier — the forward, its supervisor, and the trust decision that pins it.
 
 ### Added
 
@@ -80,6 +81,21 @@ pieces it runs on, and the inbox that surfaces what waits on a person.
   agent's own question when it asked one; clicking opens the session where the
   answer is given. Seen stays per window, so one window reading a turn clears its
   own entry and leaves every other window's alone.
+- **A far daemon is reachable through an SSH forward.** `flt remote add`
+  records one machine and the workspace its daemon serves, records the host
+  key after one question shows its fingerprint, and the daemon holds a local
+  loopback listener whose every connection rides a fresh `ssh -W` pump. The
+  port survives a network change because the listener is ours, not ssh's; a
+  dead pump costs the connection that rode it, never the listener; and the
+  link is reported in six states — idle, connecting, live, degraded,
+  reconnecting, stopped — with `degraded` naming which forward is broken.
+  `flt status` appends each remote's fleet as `<remote>/<session id>`, and
+  a remote that does not answer says so rather than disappearing.
+- **The host key is a decision, then a check.** First trust is a person
+  reading a fingerprint; every later connection is pinned to the managed
+  known_hosts file with strict checking, and a change is a refusal with an
+  explicit `flt remote trust` path back. The system's own known_hosts stays
+  the read-only reference.
 - **A state database.** Everything the daemon keeps now lives in one SQLite file
   under `$FLT_HOME/sessions/state.db`: the event log, the projections readers
   query, the receipts of effects already applied, the outbox of effects still

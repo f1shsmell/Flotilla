@@ -8,6 +8,7 @@ import (
 
 	"github.com/f1shsmell/flotilla/internal/agent"
 	"github.com/f1shsmell/flotilla/internal/ipc"
+	"github.com/f1shsmell/flotilla/internal/remote"
 	"github.com/f1shsmell/flotilla/internal/schedule"
 	"github.com/f1shsmell/flotilla/internal/session"
 )
@@ -214,4 +215,54 @@ func (c *Client) TriggerSchedule(ctx context.Context, id, requestID string) (Sch
 		return ScheduleTriggerResponse{}, fmt.Errorf("decode the trigger answer: %w", err)
 	}
 	return resp, nil
+}
+
+// Remotes lists the far tier: every configured remote with its link state and
+// the local address of its forward.
+func (c *Client) Remotes(ctx context.Context) ([]remote.Status, error) {
+	raw, err := c.conn.Call(ctx, MethodRemoteList, struct{}{})
+	if err != nil {
+		return nil, fmt.Errorf("ask the daemon for its remotes: %w", err)
+	}
+	var remotes []remote.Status
+	if err := json.Unmarshal(raw, &remotes); err != nil {
+		return nil, fmt.Errorf("decode the remotes: %w", err)
+	}
+	return remotes, nil
+}
+
+// AddRemote records one far daemon; the daemon starts watching it when it has
+// a port and a token.
+func (c *Client) AddRemote(ctx context.Context, req remote.AddRequest) (remote.Status, error) {
+	raw, err := c.conn.Call(ctx, MethodRemoteAdd, req)
+	if err != nil {
+		return remote.Status{}, fmt.Errorf("add the remote: %w", err)
+	}
+	var status remote.Status
+	if err := json.Unmarshal(raw, &status); err != nil {
+		return remote.Status{}, fmt.Errorf("decode the remote: %w", err)
+	}
+	return status, nil
+}
+
+// RemoveRemote takes one far daemon out of the book.
+func (c *Client) RemoveRemote(ctx context.Context, name string) error {
+	_, err := c.conn.Call(ctx, MethodRemoteRemove, remote.RemoveRequest{Name: name})
+	if err != nil {
+		return fmt.Errorf("remove remote %q: %w", name, err)
+	}
+	return nil
+}
+
+// TrustRemote records a host key decision for one ssh destination.
+func (c *Client) TrustRemote(ctx context.Context, target string) (remote.TrustResult, error) {
+	raw, err := c.conn.Call(ctx, MethodRemoteTrust, remote.TrustRequest{Target: target})
+	if err != nil {
+		return remote.TrustResult{}, fmt.Errorf("record the trust decision: %w", err)
+	}
+	var result remote.TrustResult
+	if err := json.Unmarshal(raw, &result); err != nil {
+		return remote.TrustResult{}, fmt.Errorf("decode the trust decision: %w", err)
+	}
+	return result, nil
 }

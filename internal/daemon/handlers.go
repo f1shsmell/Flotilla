@@ -18,7 +18,7 @@ import (
 // Allowed methods on the daemon connection.
 const (
 	// MethodStatus reports the fleet this daemon currently serves.
-	MethodStatus = "daemon.status"
+	MethodStatus = session.MethodDaemonStatus
 	// MethodAgents lists the agents this machine can offer, with their switches.
 	MethodAgents = "daemon.agents"
 	// MethodAgentSet changes one agent's switches.
@@ -40,6 +40,14 @@ const (
 	MethodScheduleRemove = "schedule.remove"
 	// MethodScheduleTrigger runs a schedule now, idempotently per request id.
 	MethodScheduleTrigger = "schedule.trigger"
+	// MethodRemoteList answers the far tier's address book with link states.
+	MethodRemoteList = "remote.list"
+	// MethodRemoteAdd records one far daemon and starts watching it.
+	MethodRemoteAdd = "remote.add"
+	// MethodRemoteRemove takes one far daemon out of the book.
+	MethodRemoteRemove = "remote.remove"
+	// MethodRemoteTrust records a host key decision for one ssh destination.
+	MethodRemoteTrust = "remote.trust"
 )
 
 func (d *Daemon) handleCall(ctx context.Context, peer *ipc.Conn, method string, params json.RawMessage) (any, error) {
@@ -68,6 +76,14 @@ func (d *Daemon) handleCall(ctx context.Context, peer *ipc.Conn, method string, 
 		return d.setSchedule(params)
 	case MethodScheduleRemove:
 		return d.removeSchedule(params)
+	case MethodRemoteList:
+		return d.remoteList()
+	case MethodRemoteAdd:
+		return d.remoteAdd(params)
+	case MethodRemoteRemove:
+		return nil, d.remoteRemove(params)
+	case MethodRemoteTrust:
+		return d.remoteTrust(params)
 	case MethodScheduleTrigger:
 		return d.triggerSchedule(ctx, params)
 	case session.MethodProtect:

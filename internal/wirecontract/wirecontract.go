@@ -35,6 +35,7 @@ var Packages = []string{
 	"internal/comments",
 	"internal/home",
 	"internal/schedule",
+	"internal/remote",
 }
 
 // WireTypes are the structs a client reads. The list is explicit rather than
@@ -107,6 +108,11 @@ var WireTypes = []string{
 	"agent.Listing",
 	"agent.RegistryEntry",
 	"agent.Change",
+	"remote.Status",
+	"remote.AddRequest",
+	"remote.RemoveRequest",
+	"remote.TrustRequest",
+	"remote.TrustResult",
 	"diff.File",
 	"comments.Comment",
 	"home.Paths",

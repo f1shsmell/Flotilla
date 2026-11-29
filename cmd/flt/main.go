@@ -86,6 +86,8 @@ func run(args []string, out io.Writer) error {
 		return registryCommand(fs.Args()[1:], *channel, *asJSON, *failOnDrift, out)
 	case "schedule":
 		return scheduleCommand(fs.Args()[1:], *channel, *asJSON, out)
+	case "remote":
+		return remoteCommand(fs.Args()[1:], *channel, *asJSON, os.Stdin, out)
 	case "install":
 		return installCommand(fs.Args()[1:], *channel, *asJSON, os.Stdin, out)
 	case "pack":
@@ -176,6 +178,41 @@ func status(channel string, asJSON bool, out io.Writer) error {
 	if len(st.Sessions) == 0 {
 		if err := print(out, "no sessions"); err != nil {
 			return err
+		}
+	}
+
+	// The far fleet comes after the local one, machine-scoped: a session id is
+	// only unique on its own machine, so a remote session is printed as
+	// <remote>/<id>. A remote that does not answer is part of the answer.
+	remotes, err := client.Remotes(ctx)
+	if err == nil && len(remotes) > 0 {
+		for _, fleet := range fetchRemoteFleets(ctx, paths, remotes) {
+			if err := print(out, ""); err != nil {
+				return err
+			}
+			if fleet.err != nil {
+				if err := print(out, fmt.Sprintf("%s	unreachable (%v)", fleet.name, fleet.err)); err != nil {
+					return err
+				}
+				continue
+			}
+			if err := print(out, fmt.Sprintf("%s	%d sessions", fleet.name, len(fleet.sessions))); err != nil {
+				return err
+			}
+			for _, s := range fleet.sessions {
+				state := "unreachable"
+				if s.Reachable {
+					state = "reachable"
+				}
+				mode := string(s.Mode)
+				if mode == "" {
+					mode = "pty"
+				}
+				if err := print(out, fmt.Sprintf("%s/%s	%s	%s	pid=%d	%s",
+					fleet.name, s.ID, mode, state, s.HostPID, s.Command)); err != nil {
+					return err
+				}
+			}
 		}
 	}
 
