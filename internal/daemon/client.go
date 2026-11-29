@@ -268,6 +268,50 @@ func (c *Client) BootstrapRemote(ctx context.Context, name string, binaries stri
 	return status, nil
 }
 
+// Devices answers the pairing table.
+func (c *Client) Devices(ctx context.Context) ([]remote.Device, error) {
+	raw, err := c.conn.Call(ctx, MethodDeviceList, struct{}{})
+	if err != nil {
+		return nil, fmt.Errorf("read the devices: %w", err)
+	}
+	var devices []remote.Device
+	if err := json.Unmarshal(raw, &devices); err != nil {
+		return nil, fmt.Errorf("decode the devices: %w", err)
+	}
+	return devices, nil
+}
+
+// PairDevice issues one fresh code.
+func (c *Client) PairDevice(ctx context.Context, name string) (remote.DevicePairing, error) {
+	raw, err := c.conn.Call(ctx, MethodDevicePair, remote.DevicePairRequest{Name: name})
+	if err != nil {
+		return remote.DevicePairing{}, fmt.Errorf("pair the device: %w", err)
+	}
+	var pairing remote.DevicePairing
+	if err := json.Unmarshal(raw, &pairing); err != nil {
+		return remote.DevicePairing{}, fmt.Errorf("decode the pairing: %w", err)
+	}
+	return pairing, nil
+}
+
+// RemoveDevice takes one device's code away.
+func (c *Client) RemoveDevice(ctx context.Context, id string) error {
+	_, err := c.conn.Call(ctx, MethodDeviceRemove, remote.DeviceIDRequest{ID: id})
+	if err != nil {
+		return fmt.Errorf("remove the device: %w", err)
+	}
+	return nil
+}
+
+// ResetDevices clears the pairing table.
+func (c *Client) ResetDevices(ctx context.Context) error {
+	_, err := c.conn.Call(ctx, MethodDeviceReset, struct{}{})
+	if err != nil {
+		return fmt.Errorf("reset the devices: %w", err)
+	}
+	return nil
+}
+
 // TrustRemote records a host key decision for one ssh destination.
 func (c *Client) TrustRemote(ctx context.Context, target string) (remote.TrustResult, error) {
 	raw, err := c.conn.Call(ctx, MethodRemoteTrust, remote.TrustRequest{Target: target})

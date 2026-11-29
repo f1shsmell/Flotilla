@@ -143,3 +143,40 @@ func (d *Daemon) remoteTrust(params json.RawMessage) (remote.TrustResult, error)
 // is only possible when its state root could not be resolved — the far tier
 // rides the same home as everything else.
 var errNoRemoteSupport = fmt.Errorf("this daemon serves no remotes")
+
+// The device methods are the pairing table as the control plane serves it: a
+// pair issues a code, a remove kills it on every lane, and the phone role is
+// refused all of them — a paired device does not get to pair another.
+func (d *Daemon) deviceList() []remote.Device {
+	return d.remotes.Devices()
+}
+
+func (d *Daemon) devicePair(params json.RawMessage) (remote.DevicePairing, error) {
+	var req remote.DevicePairRequest
+	if err := json.Unmarshal(params, &req); err != nil {
+		return remote.DevicePairing{}, fmt.Errorf("decode the pairing: %w", err)
+	}
+	_, pairing, err := d.remotes.PairDevice(req.Name)
+	if err != nil {
+		return remote.DevicePairing{}, fmt.Errorf("pair the device: %w", err)
+	}
+	return pairing, nil
+}
+
+func (d *Daemon) deviceRemove(params json.RawMessage) error {
+	var req remote.DeviceIDRequest
+	if err := json.Unmarshal(params, &req); err != nil {
+		return fmt.Errorf("decode the removal: %w", err)
+	}
+	if err := d.remotes.RemoveDevice(req.ID); err != nil {
+		return fmt.Errorf("remove the device: %w", err)
+	}
+	return nil
+}
+
+func (d *Daemon) resetDevices() error {
+	if err := d.remotes.ResetDevices(); err != nil {
+		return fmt.Errorf("reset the devices: %w", err)
+	}
+	return nil
+}
