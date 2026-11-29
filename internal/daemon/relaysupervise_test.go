@@ -138,7 +138,7 @@ func TestTheSupervisorGoesIdleWhenTheTableEmpties(t *testing.T) {
 	// The spawn ends at once and records itself, so the test can flip the
 	// table between runs.
 	spawned := make(chan struct{}, 8)
-	sup.spawn = func(ctx context.Context) error {
+	sup.spawn = func(context.Context) error {
 		mu.Lock()
 		runs++
 		mu.Unlock()
