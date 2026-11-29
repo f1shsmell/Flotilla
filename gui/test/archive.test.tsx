@@ -32,7 +32,7 @@ const live: StatusEntry = {
 function list(sessions: StatusEntry[], archived: ArchivedEntry[]): string {
   return renderToStaticMarkup(
     <FleetList
-      sessions={sessions}
+      groups={[{ key: "local", host: "", workspace: "", link: "live", broken: [], sessions: sessions }]}
       archived={archived}
       selected={null}
       onSelect={() => {}}

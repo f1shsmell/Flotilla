@@ -10,6 +10,9 @@ export const ENV_HOME = "FLT_HOME";
 export interface Paths {
   root: string;
   sessions: string;
+  // remote holds the far tier's address book, tokens and managed known_hosts,
+  // mirroring internal/home.
+  remote: string;
   token: string;
 }
 
@@ -46,6 +49,7 @@ export function resolvePaths(channel: string, env: NodeJS.ProcessEnv = process.e
   return {
     root,
     sessions: path.join(root, "sessions"),
+    remote: path.join(root, "remote"),
     token: path.join(root, "token"),
   };
 }

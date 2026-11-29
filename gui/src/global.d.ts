@@ -3,6 +3,7 @@ import type { AgentListing, Status } from "./store";
 interface FlotillaBridge {
   smoke: boolean;
   fleet(): Promise<unknown>;
+  remoteFleet(): Promise<unknown>;
   agents(): Promise<unknown>;
   setAgent(request: unknown): Promise<unknown>;
   start(request: unknown): Promise<unknown>;

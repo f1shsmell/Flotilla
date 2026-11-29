@@ -2,7 +2,7 @@
 // wire model; these read it the way the sidebar and the empty harbor do.
 
 import { constants } from "../electron/contract";
-import { needsAttention, type Lifecycle, type Status } from "./store";
+import { needsAttention, type Lifecycle, type Status, type StatusEntry } from "./store";
 
 export interface FleetSummary {
   total: number;
@@ -161,4 +161,97 @@ const fileStatusLabels: Record<string, string> = {
 
 export function fileStatusLabel(status: string): string {
   return fileStatusLabels[status] ?? status;
+}
+
+// Link is the health of one machine's connection, in the six words the remote
+// design spells. Degraded is the state that needs the broken list: connected,
+// but something behind the link is not reachable.
+export type Link = "idle" | "connecting" | "live" | "degraded" | "reconnecting" | "stopped";
+
+const links: readonly Link[] = ["idle", "connecting", "live", "degraded", "reconnecting", "stopped"];
+
+// asLink parses the daemon's link state. A value this build does not know is
+// idle, never live: a state we cannot name must not claim the machine answers.
+export function asLink(value: unknown): Link {
+  return typeof value === "string" && (links as readonly string[]).includes(value)
+    ? (value as Link)
+    : "idle";
+}
+
+// RemoteFleet is what the store holds for one far daemon: its link, from the
+// local daemon's remote.list, and the sessions its own fleet reports.
+export interface RemoteFleet {
+  name: string;
+  target: string;
+  workspace: string;
+  link: Link;
+  broken: string[];
+  sessions: StatusEntry[];
+}
+
+// MachineSegment is one (host, workspace) group of the fleet: the shape the
+// sidebar renders between segment headers. The local daemon is the host with
+// the empty name; every remote names itself.
+export interface MachineSegment {
+  // key is the grouping key: host and workspace, separated so "a" + "b/c"
+  // cannot collide with "a/b" + "c".
+  key: string;
+  host: string;
+  workspace: string;
+  link: Link;
+  broken: string[];
+  // sessions keeps the order the caller gave, which is the fleet's own
+  // attention order: grouping never re-sorts, so a blocked session still sits
+  // above an idle one even across segment headers.
+  sessions: StatusEntry[];
+}
+
+// machineGroups groups the fleet by (host, workspace) the way the remote design
+// draws the sidebar. Segments appear in the order their sessions first sit in
+// the ordered list — the attention order crosses segment headers unchanged —
+// and a segment whose link is not live renders every session it holds as
+// unknown: a link that cannot answer does not get to claim a session's state.
+export function machineGroups(
+  status: Status | null,
+  remotes: RemoteFleet[],
+): MachineSegment[] {
+  const segments = new Map<string, MachineSegment>();
+
+  const group = (host: string, workspace: string, link: Link, broken: string[], sessions: StatusEntry[]): void => {
+    const key = `${host}\u0000${workspace}`;
+    let segment = segments.get(key);
+    if (segment === undefined) {
+      segment = { key, host, workspace, link, broken, sessions: [] };
+      segments.set(key, segment);
+    }
+    segment.sessions.push(...sessions);
+  };
+
+  // The local fleet comes first: it is the machine the window runs on, and the
+  // only one whose sessions a click can open today.
+  if (status !== null && status.sessions.length > 0) {
+    group("", "", "live", [], status.sessions);
+  }
+
+  for (const remote of remotes) {
+    if (remote.sessions.length > 0) {
+      group(remote.name, remote.workspace, remote.link, remote.broken, remote.sessions);
+    }
+  }
+
+  // A remote that answers but serves nothing still shows its header: the link
+  // is the fact the user is asking about when they look at a segment head.
+  for (const remote of remotes) {
+    if (remote.sessions.length === 0 && remote.link !== "idle") {
+      group(remote.name, remote.workspace, remote.link, remote.broken, []);
+    }
+  }
+
+  const out = [...segments.values()];
+  for (const segment of out) {
+    if (segment.link !== "live") {
+      segment.sessions = segment.sessions.map((session) => ({ ...session, lifecycle: "unknown" as const }));
+    }
+  }
+  return out;
 }

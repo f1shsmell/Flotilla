@@ -20,7 +20,10 @@ export interface ClientHandlers {
 }
 
 export interface ConnectOptions {
-  path: string;
+  // path is the pipe path for a local daemon. A remote daemon is reached
+  // through a forward's loopback port instead, and names host and port.
+  path?: string;
+  tcp?: { host: string; port: number };
   token: string;
   role: string;
   client?: string;
@@ -65,6 +68,32 @@ async function dialWithRetry(path: string, deadline: number): Promise<net.Socket
   }
 }
 
+// connectTcp opens one authenticated client through an SSH forward's local
+// loopback port. The wire is byte-for-byte the pipe's: the handshake, the
+// token gate and the frames do not know the transport changed.
+async function connectTcp(options: ConnectOptions, timeoutMs: number): Promise<DaemonClient> {
+  const remote = options.tcp;
+  if (remote === undefined) {
+    throw new Error("connectTcp: no forward port named");
+  }
+  const socket = await new Promise<net.Socket>((resolve, reject) => {
+    const attempt = net.connect({ host: remote.host, port: remote.port });
+    const timer = setTimeout(() => {
+      attempt.destroy();
+      reject(new Error(`forward ${remote.host}:${remote.port} timed out`));
+    }, timeoutMs);
+    attempt.once("connect", () => {
+      clearTimeout(timer);
+      resolve(attempt);
+    });
+    attempt.once("error", (error: Error) => {
+      clearTimeout(timer);
+      reject(error);
+    });
+  });
+  return DaemonClient.adopt(socket, options, timeoutMs, `${remote.host}:${remote.port}`);
+}
+
 export class DaemonClient {
   private readonly decoder = new FrameDecoder();
   private readonly pending = new Map<number, Pending>();
@@ -80,78 +109,101 @@ export class DaemonClient {
   static connect(options: ConnectOptions): Promise<DaemonClient> {
     const timeoutMs = options.timeoutMs ?? 5000;
 
+    if (options.tcp !== undefined) {
+      return connectTcp(options, timeoutMs);
+    }
+    if (options.path === undefined) {
+      return Promise.reject(new Error("connect names neither a pipe path nor a forward port"));
+    }
+
+    const path = options.path;
+    if (path === undefined) {
+      return Promise.reject(new Error("connect names neither a pipe path nor a forward port"));
+    }
+    return dialWithRetry(path, Date.now() + timeoutMs).then((socket) =>
+      DaemonClient.adopt(socket, options, timeoutMs, path),
+    );
+  }
+
+  // adopt runs the handshake on an already-connected socket, which is where
+  // both transports meet: the pipe dial and the forward port land here with
+  // the same bytes to exchange.
+  static adopt(
+    socket: net.Socket,
+    options: ConnectOptions,
+    timeoutMs: number,
+    name: string,
+  ): Promise<DaemonClient> {
     return new Promise((resolve, reject) => {
-      dialWithRetry(options.path, Date.now() + timeoutMs).then((socket) => {
-        const client = new DaemonClient(socket, options.handlers ?? {});
-        let settled = false;
+      const client = new DaemonClient(socket, options.handlers ?? {});
+      let settled = false;
 
-        const timer = setTimeout(() => {
-          socket.destroy();
-          if (!settled) {
-            settled = true;
-            reject(new Error(`handshake with ${options.path} timed out`));
-          }
-        }, timeoutMs);
-
-        client.onHandshake = (hello) => {
-          clearTimeout(timer);
-          if (settled) {
-            return;
-          }
+      const timer = setTimeout(() => {
+        socket.destroy();
+        if (!settled) {
           settled = true;
-          if (hello.error) {
-            socket.destroy();
-            reject(new Error(`${options.path} rejected the connection: ${hello.error}`));
-            return;
-          }
-          if (hello.version < MIN_PROTOCOL_VERSION) {
-            // Only a dialect older than this build serves is refused. A newer
-            // daemon is a newer window elsewhere: its extra fields are simply
-            // not read here, and the capability set decides what travels.
-            socket.destroy();
-            reject(
-              new Error(
-                `peer speaks protocol ${hello.version}, this build serves ${MIN_PROTOCOL_VERSION} and later`,
-              ),
-            );
-            return;
-          }
-          resolve(client);
-        };
+          reject(new Error(`handshake with ${name} timed out`));
+        }
+      }, timeoutMs);
 
-        // The socket is already connected: dialWithRetry resolved on "connect",
-        // so the handshake goes out now rather than on an event that has passed.
-        socket.write(
-          encodeControl({
-            version: PROTOCOL_VERSION,
-            capabilities: CAPABILITIES,
-            token: options.token,
-            role: options.role,
-            client: options.client,
-            session: options.session,
-          }),
-        );
+      client.onHandshake = (hello) => {
+        clearTimeout(timer);
+        if (settled) {
+          return;
+        }
+        settled = true;
+        if (hello.error) {
+          socket.destroy();
+          reject(new Error(`${name} rejected the connection: ${hello.error}`));
+          return;
+        }
+        if (hello.version < MIN_PROTOCOL_VERSION) {
+          // Only a dialect older than this build serves is refused. A newer
+          // daemon is a newer window elsewhere: its extra fields are simply
+          // not read here, and the capability set decides what travels.
+          socket.destroy();
+          reject(
+            new Error(
+              `peer speaks protocol ${hello.version}, this build serves ${MIN_PROTOCOL_VERSION} and later`,
+            ),
+          );
+          return;
+        }
+        resolve(client);
+      };
 
-        socket.on("data", (chunk: Buffer) => client.onChunk(chunk));
+      // The socket is already connected: the dial resolved on "connect", so the
+      // handshake goes out now rather than on an event that has passed.
+      socket.write(
+        encodeControl({
+          version: PROTOCOL_VERSION,
+          capabilities: CAPABILITIES,
+          token: options.token,
+          role: options.role,
+          client: options.client,
+          session: options.session,
+        }),
+      );
 
-        socket.on("error", (error: Error) => {
-          if (!settled) {
-            settled = true;
-            clearTimeout(timer);
-            reject(error);
-          }
-          client.fail(error);
-        });
+      socket.on("data", (chunk: Buffer) => client.onChunk(chunk));
 
-        socket.on("close", () => {
-          if (!settled) {
-            settled = true;
-            clearTimeout(timer);
-            reject(new Error(`${options.path} closed before the handshake`));
-          }
-          client.fail(new Error("connection closed"));
-        });
-      }, reject);
+      socket.on("error", (error: Error) => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          reject(error);
+        }
+        client.fail(error);
+      });
+
+      socket.on("close", () => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          reject(new Error(`${name} closed before the handshake`));
+        }
+        client.fail(new Error("connection closed"));
+      });
     });
   }
 
