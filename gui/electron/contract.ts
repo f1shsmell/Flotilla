@@ -8,6 +8,10 @@ export const methods = {
   daemon: {
     MethodAgentSet: "daemon.agent.set",
     MethodAgents: "daemon.agents",
+    MethodDeviceList: "device.list",
+    MethodDevicePair: "device.pair",
+    MethodDeviceRemove: "device.remove",
+    MethodDeviceReset: "device.reset",
     MethodRemoteAdd: "remote.add",
     MethodRemoteBootstrap: "remote.bootstrap",
     MethodRemoteList: "remote.list",
@@ -115,6 +119,7 @@ export const constants = {
     TokenSize: "32",
   },
   remote: {
+    DeviceCodeLen: "32",
     StateConnecting: "connecting",
     StateDegraded: "degraded",
     StateIdle: "idle",
@@ -335,6 +340,24 @@ export const wireTypes = {
   "remote.BootstrapRequest": {
     "binaries": { go: "Binaries", type: "string", optional: true },
     "name": { go: "Name", type: "string" },
+  },
+  "remote.Device": {
+    "code": { go: "Code", type: "string" },
+    "created": { go: "Created", type: "string" },
+    "id": { go: "ID", type: "string" },
+    "last_seen": { go: "LastSeen", type: "string", optional: true },
+    "name": { go: "Name", type: "string" },
+  },
+  "remote.DeviceIDRequest": {
+    "id": { go: "ID", type: "string" },
+  },
+  "remote.DevicePairRequest": {
+    "name": { go: "Name", type: "string" },
+  },
+  "remote.DevicePairing": {
+    "device": { go: "Device", type: "Device" },
+    "grouped": { go: "Grouped", type: "string" },
+    "uri": { go: "URI", type: "string" },
   },
   "remote.RemoveRequest": {
     "name": { go: "Name", type: "string" },

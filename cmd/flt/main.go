@@ -92,6 +92,8 @@ func run(args []string, out io.Writer) error {
 		return installCommand(fs.Args()[1:], *channel, *asJSON, os.Stdin, out)
 	case "pack":
 		return packCommand(fs.Args()[1:], *asJSON, os.Stdin, out)
+	case "device":
+		return deviceCommand(fs.Args()[1:], *channel, *asJSON, os.Stdin, out)
 	case "probe":
 		return probeAgent(fs.Args()[1:], *asJSON, out)
 	case "replay":

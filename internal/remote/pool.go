@@ -282,6 +282,57 @@ type TrustRequest struct {
 	Target string `json:"target"`
 }
 
+// DevicePairRequest names the device to issue a code for.
+type DevicePairRequest struct {
+	Name string `json:"name"`
+}
+
+// DeviceIDRequest names one device, as a removal does.
+type DeviceIDRequest struct {
+	ID string `json:"id"`
+}
+
+// DevicePairing is what a pair answers with: the record and the display
+// material a person reads and a phone scans.
+type DevicePairing struct {
+	Device  Device `json:"device"`
+	URI     string `json:"uri"`
+	Grouped string `json:"grouped"`
+}
+
+// Devices answers the whole table, codes included: the manager page shows
+// what it holds.
+func (p *Pool) Devices() []Device {
+	book := NewDeviceBook(p.book.dir)
+	return book.List()
+}
+
+// PairDevice issues a fresh code and returns its display material.
+func (p *Pool) PairDevice(name string) (Device, DevicePairing, error) {
+	book := NewDeviceBook(p.book.dir)
+	device, err := book.Pair(name)
+	if err != nil {
+		return Device{}, DevicePairing{}, err
+	}
+	return device, DevicePairing{Device: device, URI: PairingURI(device), Grouped: GroupedCode(device)}, nil
+}
+
+// RemoveDevice takes one code away.
+func (p *Pool) RemoveDevice(id string) error {
+	return NewDeviceBook(p.book.dir).Remove(id)
+}
+
+// ResetDevices clears the table.
+func (p *Pool) ResetDevices() error {
+	return NewDeviceBook(p.book.dir).Reset()
+}
+
+// AuthorizeDevice checks a presented code, for the lanes that speak on a
+// device's behalf.
+func (p *Pool) AuthorizeDevice(presented string) (Device, bool) {
+	return NewDeviceBook(p.book.dir).Authorize(presented)
+}
+
 // BootstrapRequest names the remote to set up, and optionally a directory to
 // install the binaries from when the far machine has none. Empty means the
 // binaries beside the daemon's own executable.

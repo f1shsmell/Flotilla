@@ -53,6 +53,14 @@ const (
 	MethodRemoteTrust = "remote.trust"
 	// MethodRemoteBootstrap sets a far daemon up: install, start, read back.
 	MethodRemoteBootstrap = "remote.bootstrap"
+	// MethodDeviceList answers the pairing table, codes included.
+	MethodDeviceList = "device.list"
+	// MethodDevicePair issues one fresh code and its display material.
+	MethodDevicePair = "device.pair"
+	// MethodDeviceRemove takes one device's code away, every lane at once.
+	MethodDeviceRemove = "device.remove"
+	// MethodDeviceReset clears the table.
+	MethodDeviceReset = "device.reset"
 )
 
 func (d *Daemon) handleCall(ctx context.Context, peer *ipc.Conn, method string, params json.RawMessage) (any, error) {
@@ -97,6 +105,14 @@ func (d *Daemon) handleCall(ctx context.Context, peer *ipc.Conn, method string, 
 		return d.remoteTrust(params)
 	case MethodRemoteBootstrap:
 		return d.remoteBootstrap(params)
+	case MethodDeviceList:
+		return d.deviceList(), nil
+	case MethodDevicePair:
+		return d.devicePair(params)
+	case MethodDeviceRemove:
+		return nil, d.deviceRemove(params)
+	case MethodDeviceReset:
+		return nil, d.resetDevices()
 	case MethodScheduleTrigger:
 		return d.triggerSchedule(ctx, params)
 	case session.MethodProtect:
