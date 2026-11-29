@@ -9,6 +9,29 @@ Two channels ship from this repository: **stable** (`Flotilla`) and **preview**
 (`Flotilla Preview`, versions ending `-preview.N`). Preview builds are not
 covered by the compatibility promises in VERSIONING.md.
 
+## [Unreleased]
+
+Scope is the close of M2's third tranche: the domestic wave of agents as data,
+and the pack format their community ships in.
+
+### Added
+
+- **The domestic agents ship as data.** ZCode and CodeBuddy — the two whose
+  handshakes this machine has verified, zero token, five modes and seven tiers
+  respectively — now come from adapter JSON files the build embeds, read by the
+  same strict decoder as a user's adapter file. They sit in the picker beside
+  the hand-written presets, and a user adapter overrides either by id. Qoder
+  was left to the published directory on purpose: its probe hangs before
+  login on this machine, so a preset would claim a command line nobody here
+  has verified.
+- **A pack is the community's way to ship agents.** One zip: a strict
+  `manifest.json` and the adapter files it declares, nothing else — an
+  undeclared file refuses the pack whole, as does anything that escapes the
+  adapter directory or carries an executable bit. `flt pack install` prints
+  what it would write, asks, and copies the files; a receipt under
+  `config/packs` records what landed, and `flt pack rm` takes out exactly
+  that. The format is specified in [PACKS.md](PACKS.md).
+
 ## [0.1.0-preview.2] - 2026-11-26
 
 Scope is the opening of M2: the durable state layer the orchestrator needs, the

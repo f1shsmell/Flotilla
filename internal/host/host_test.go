@@ -15,8 +15,10 @@ import (
 )
 
 // waitFor bounds every wait in this file. It is a hang guard, not a condition:
-// no assertion here depends on a timeout to pass.
-const waitFor = 15 * time.Second
+// no assertion here depends on a timeout to pass. The budget covers a CI
+// machine running the whole suite at once, where a paced paste that takes
+// milliseconds alone has been seen to need more than fifteen seconds.
+const waitFor = 30 * time.Second
 
 func discardLogger() *slog.Logger {
 	return slog.New(slog.NewTextHandler(io.Discard, nil))
