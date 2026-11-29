@@ -18,7 +18,10 @@ import (
 // Allowed methods on the daemon connection.
 const (
 	// MethodStatus reports the fleet this daemon currently serves.
-	MethodStatus = session.MethodDaemonStatus
+	// MethodStatus keeps its own literal: the contract generator renders string
+// constants, and a cross-package alias would vanish from the wire table the
+// GUI compiles against.
+	MethodStatus = "daemon.status"
 	// MethodAgents lists the agents this machine can offer, with their switches.
 	MethodAgents = "daemon.agents"
 	// MethodAgentSet changes one agent's switches.

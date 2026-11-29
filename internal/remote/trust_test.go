@@ -1,6 +1,7 @@
 package remote
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -29,7 +30,7 @@ func aHostKey(t *testing.T, host string) string {
 	t.Helper()
 	dir := t.TempDir()
 	key := filepath.Join(dir, "key")
-	gen := exec.Command("ssh-keygen", "-t", "ed25519", "-f", key, "-N", "", "-q")
+	gen := exec.CommandContext(context.Background(), "ssh-keygen", "-t", "ed25519", "-f", key, "-N", "", "-q")
 	if out, err := gen.CombinedOutput(); err != nil {
 		t.Fatalf("generate a host key: %v: %s", err, out)
 	}

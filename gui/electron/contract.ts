@@ -17,6 +17,7 @@ export const methods = {
     MethodScheduleSet: "schedule.set",
     MethodScheduleTrigger: "schedule.trigger",
     MethodSessionStart: "session.start",
+    MethodStatus: "daemon.status",
   },
   session: {
     MethodArchive: "session.archive",
