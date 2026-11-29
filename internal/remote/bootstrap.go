@@ -59,7 +59,7 @@ func (SSH) Run(ctx context.Context, target string, command string) (string, erro
 	cmd := exec.CommandContext(ctx, ssh, "-o", "BatchMode=yes", target, command)
 	out, err := cmd.Output()
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("run on %s: %w", target, err)
 	}
 	return strings.TrimSpace(string(out)), nil
 }
