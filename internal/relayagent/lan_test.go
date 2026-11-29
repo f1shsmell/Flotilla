@@ -2,7 +2,6 @@ package relayagent
 
 import (
 	"context"
-	"errors"
 	"net"
 	"testing"
 	"time"
