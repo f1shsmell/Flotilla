@@ -49,6 +49,8 @@ func TokenHash(routingToken string) string {
 // answers phones; a test that drives both ends plays both roles.
 type Role string
 
+// The two sides of a handshake. The desktop agent answers phones, so its
+// role is responder; a test driving both ends plays both.
 const (
 	RoleInitiator Role = "initiator"
 	RoleResponder Role = "responder"
