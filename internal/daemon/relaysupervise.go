@@ -22,10 +22,6 @@ import (
 // removed, no agent runs: an empty device table means there is nothing to
 // serve, and pretending otherwise would register a lane no phone can use.
 
-// relayAgentStartDelay is how long the supervisor waits before the first
-// spawn, so a burst of pairing writes settles before a process is launched.
-const relayAgentStartDelay = 2 * time.Second
-
 // relayAgentBackoffStart and relayAgentBackoffCap shape the restart schedule
 // for an agent that keeps dying. A successful stretch resets the backoff.
 const (
