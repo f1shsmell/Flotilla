@@ -148,7 +148,7 @@ func Serve(nc net.Conn, cfg Config) (*Conn, error) {
 // Dial connects outward: it sends its handshake, reads the answer, and fails
 // unless the peer accepted the token.
 func Dial(ctx context.Context, addr Address, dir string, cfg Config) (*Conn, error) {
-	nc, err := dial(ctx, addr, dir)
+	nc, err := DialConn(ctx, addr, dir)
 	if err != nil {
 		return nil, err
 	}
