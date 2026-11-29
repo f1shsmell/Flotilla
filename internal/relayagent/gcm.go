@@ -3,6 +3,7 @@ package relayagent
 import (
 	"crypto/aes"
 	"crypto/cipher"
+	"fmt"
 )
 
 // gcmCipher hides the cipher construction from the stream, so the stream is
@@ -31,5 +32,11 @@ func (g gcmCipher) seal(iv, plain []byte) ([]byte, error) {
 }
 
 func (g gcmCipher) open(iv, sealed []byte) ([]byte, error) {
-	return g.aead.Open(nil, iv, sealed, nil)
+	plain, err := g.aead.Open(nil, iv, sealed, nil)
+	if err != nil {
+		// The caller turns a failed open into the session's death; the
+		// cipher's own sentence carries the reason.
+		return nil, fmt.Errorf("open a sealed frame: %w", err)
+	}
+	return plain, nil
 }
