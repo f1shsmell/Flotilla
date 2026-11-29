@@ -67,14 +67,26 @@ func entryFor(t *testing.T, list Listing, id string) Entry {
 	return Entry{}
 }
 
+// shippedPresets is what a catalog starts from: the hand-written presets and
+// the JSON files this build ships as data.
+func shippedPresets(t *testing.T) []Preset {
+	t.Helper()
+	out := Builtins()
+	official, problems := officialPresets()
+	if len(problems) > 0 {
+		t.Fatalf("embedded presets must decode: %v", problems)
+	}
+	return append(out, official...)
+}
+
 func TestListProjectsEveryBuiltin(t *testing.T) {
 	c := newCatalog(t)
 
 	list := c.List()
-	if len(list.Agents) != len(Builtins()) {
-		t.Fatalf("List returned %d agents, want the %d builtins", len(list.Agents), len(Builtins()))
+	if len(list.Agents) != len(shippedPresets(t)) {
+		t.Fatalf("List returned %d agents, want the %d builtins", len(list.Agents), len(shippedPresets(t)))
 	}
-	for _, preset := range Builtins() {
+	for _, preset := range shippedPresets(t) {
 		entry := entryFor(t, list, preset.ID)
 		if entry.Source != BuiltinSource {
 			t.Fatalf("%s came from %q, want %q", preset.ID, entry.Source, BuiltinSource)
@@ -276,8 +288,8 @@ func TestOnlyAnAgentThisBuildShipsIsLookedUpBesideTheExecutable(t *testing.T) {
 // starts, and one the packaging does not copy is an agent the picker offers and
 // cannot start.
 func TestEveryShippedBinaryIsAPresetThePackagingCarries(t *testing.T) {
-	presets := make(map[string]bool, len(Builtins()))
-	for _, preset := range Builtins() {
+	presets := make(map[string]bool, len(shippedPresets(t)))
+	for _, preset := range shippedPresets(t) {
 		presets[commandBase(preset.Command)] = true
 	}
 	for _, bundled := range bundledCommands {
@@ -454,7 +466,7 @@ func TestAdapterReplacesABuiltinInPlace(t *testing.T) {
 	if entry.Command != "gemini-next" || entry.Source != "gemini.json" {
 		t.Fatalf("overridden gemini = %+v, want the adapter's command", entry)
 	}
-	if len(list.Agents) != len(Builtins()) {
+	if len(list.Agents) != len(shippedPresets(t)) {
 		t.Fatalf("an override changed the count: %d agents", len(list.Agents))
 	}
 }
@@ -489,7 +501,7 @@ func TestABadAdapterIsReportedAndSkipped(t *testing.T) {
 	c.load()
 
 	list := c.List()
-	if len(list.Agents) != len(Builtins()) {
+	if len(list.Agents) != len(shippedPresets(t)) {
 		t.Fatalf("a bad adapter changed the listing: %+v", list.Agents)
 	}
 	if len(list.Problems) != 2 {
@@ -520,7 +532,7 @@ func TestAnInvalidSwitchFileDoesNotHideEveryAgent(t *testing.T) {
 	}
 
 	list := c.List()
-	if len(list.Agents) != len(Builtins()) {
+	if len(list.Agents) != len(shippedPresets(t)) {
 		t.Fatalf("an unreadable switch file changed the listing: %+v", list.Agents)
 	}
 	if len(list.Problems) != 1 {

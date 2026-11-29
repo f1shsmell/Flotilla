@@ -1,0 +1,9 @@
+{
+  "id": "zcode",
+  "name": "ZCode",
+  "command": "zcode-acp",
+  "mode": "acp",
+  "needs": "a logged-in ZCode CLI",
+  "description": "ZCode over ACP: five permission modes, GLM models, three thought levels.",
+  "discovery": { "command": "zcode-acp" }
+}

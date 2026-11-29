@@ -57,7 +57,8 @@ func seedDriftHome(t *testing.T) {
 	}
 }
 
-// driftAnswers serves the two registry shapes for the seeded pins.
+// driftAnswers serves the registry shapes for the seeded pins and for the
+// codebuddy recipe the catalog itself ships.
 func driftAnswers(t *testing.T) *httptest.Server {
 	t.Helper()
 
@@ -65,6 +66,8 @@ func driftAnswers(t *testing.T) *httptest.Server {
 		switch {
 		case strings.HasSuffix(r.URL.Path, "/local-agent/latest"):
 			_, _ = fmt.Fprint(w, `{"version":"1.0.1"}`)
+		case strings.HasSuffix(r.URL.Path, "codebuddy-code/latest"):
+			_, _ = fmt.Fprint(w, `{"version":"2.185.0"}`)
 		case strings.HasPrefix(r.URL.Path, "/pypi/kimi-code/json"):
 			_, _ = fmt.Fprint(w, `{"info":{"version":"0.3.1"}}`)
 		default:
@@ -85,7 +88,7 @@ func TestDriftReportsThePinsAndCanFailTheBuild(t *testing.T) {
 		t.Fatalf("drift without --fail-on-drift: %v", err)
 	}
 	want := strings.Join([]string{
-		"checked 2 pins: 1 ok, 1 drift, 0 failed",
+		"checked 3 pins: 2 ok, 1 drift, 0 failed",
 		"- catalog:local-agent: npm local-agent@1.0.0 (latest 1.0.1)",
 		"- registry:bin-agent: no package pin to check",
 	}, "\n") + "\n"
@@ -117,11 +120,23 @@ func TestDriftJSONCarriesEveryPin(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &report); err != nil {
 		t.Fatalf("decode the drift report: %v", err)
 	}
-	if len(report.Results) != 2 {
-		t.Fatalf("the report has %d results, want 2", len(report.Results))
+	if len(report.Results) != 3 {
+		t.Fatalf("the report has %d results, want 3", len(report.Results))
 	}
-	if report.Results[0].Status != drift.StatusDrift || report.Results[0].Latest != "1.0.1" {
-		t.Fatalf("the adapter pin = %+v, want drift to 1.0.1", report.Results[0])
+	var local, codebuddy *drift.Result
+	for i := range report.Results {
+		switch report.Results[i].Package {
+		case "local-agent":
+			local = &report.Results[i]
+		case "@tencent-ai/codebuddy-code":
+			codebuddy = &report.Results[i]
+		}
+	}
+	if local == nil || local.Status != drift.StatusDrift || local.Latest != "1.0.1" {
+		t.Fatalf("the adapter pin = %+v, want drift to 1.0.1", local)
+	}
+	if codebuddy == nil || codebuddy.Status != drift.StatusOK {
+		t.Fatalf("the shipped codebuddy pin = %+v, want ok against 2.185.0", codebuddy)
 	}
 	if len(report.Skipped) != 1 || report.Skipped[0] != "registry:bin-agent" {
 		t.Fatalf("skipped = %v, want the binary entry", report.Skipped)
@@ -151,8 +166,8 @@ func TestDriftStillChecksTheCatalogWithoutACache(t *testing.T) {
 		t.Fatalf("drift without a cache: %v", err)
 	}
 	text := out.String()
-	if !strings.Contains(text, "checked 1 pin: 1 ok, 0 drift, 0 failed") {
-		t.Fatalf("the catalog pin was not checked:\n%s", text)
+	if !strings.Contains(text, "checked 2 pins: 1 ok, 1 drift, 0 failed") {
+		t.Fatalf("the catalog pins were not checked:\n%s", text)
 	}
 	if !strings.Contains(text, "read the agent registry cache") {
 		t.Fatalf("the missing cache was not reported:\n%s", text)

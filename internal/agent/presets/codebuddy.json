@@ -1,0 +1,11 @@
+{
+  "id": "codebuddy",
+  "name": "CodeBuddy",
+  "command": "codebuddy",
+  "args": ["--acp"],
+  "mode": "acp",
+  "needs": "a logged-in CodeBuddy CLI",
+  "description": "Tencent CodeBuddy over ACP: seven permission tiers, model choices that name their credit rate.",
+  "discovery": { "command": "codebuddy" },
+  "install": { "npx": { "package": "@tencent-ai/codebuddy-code@2.185.0", "args": ["--acp"] } }
+}

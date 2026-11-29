@@ -378,9 +378,16 @@ func (c *Catalog) load() {
 		c.presets[i].source = BuiltinSource
 	}
 
+	// The presets this build ships as data sit between the hand-written ones and
+	// the user's files: a user adapter overrides any of them by id, exactly as it
+	// overrides a hand-written preset.
+	official, problems := officialPresets()
+	c.presets = merge(c.presets, official)
+	c.problems = problems
+
 	adapters, problems := loadAdapters(filepath.Join(c.dir, "adapters"))
 	c.presets = merge(c.presets, adapters)
-	c.problems = problems
+	c.problems = append(c.problems, problems...)
 }
 
 func (c *Catalog) find(id string) (Preset, bool) {
