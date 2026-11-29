@@ -90,7 +90,7 @@ func TestTheSupervisorRestartsAfterADeath(t *testing.T) {
 	sup := &relaySupervisor{
 		binary: "stand-in",
 		book:   remote.NewDeviceBook(dir),
-		spawn: func(ctx context.Context) error {
+		spawn: func(context.Context) error {
 			mu.Lock()
 			runs++
 			mu.Unlock()
