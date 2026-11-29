@@ -35,7 +35,7 @@ const (
 // replacedErr reports the relay's preemption: a second agent registered the
 // same device's room, and the old connection was closed with 4000. It is not
 // reconnected automatically — the user pairs again or reconnects by hand.
-var replacedErr = errors.New("relayagent: this agent was replaced by another")
+var errReplaced = errors.New("relayagent: this agent was replaced by another")
 
 // Dialer opens one websocket to the relay. The real one dials wss; a test
 // dials its own server.
@@ -106,7 +106,7 @@ func (a *Agent) serveDevice(ctx context.Context, device DeviceCredential) {
 		}
 		// A lane that served at all — any tunnel opened — proved the relay and
 		// the network alive, which is what resets the backoff.
-		if errors.Is(err, replacedErr) {
+		if errors.Is(err, errReplaced) {
 			a.logger.Info("this agent was replaced", "device", device.Name)
 			return
 		}
