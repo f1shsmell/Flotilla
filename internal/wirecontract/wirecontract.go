@@ -113,6 +113,7 @@ var WireTypes = []string{
 	"remote.RemoveRequest",
 	"remote.TrustRequest",
 	"remote.TrustResult",
+	"remote.BootstrapRequest",
 	"diff.File",
 	"comments.Comment",
 	"home.Paths",

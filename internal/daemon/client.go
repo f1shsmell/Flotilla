@@ -254,6 +254,20 @@ func (c *Client) RemoveRemote(ctx context.Context, name string) error {
 	return nil
 }
 
+// BootstrapRemote sets one far daemon up and starts watching it. The call
+// takes minutes, not seconds: a machine is being installed on.
+func (c *Client) BootstrapRemote(ctx context.Context, name string, binaries string) (remote.Status, error) {
+	raw, err := c.conn.Call(ctx, MethodRemoteBootstrap, remote.BootstrapRequest{Name: name, Binaries: binaries})
+	if err != nil {
+		return remote.Status{}, fmt.Errorf("bootstrap %q: %w", name, err)
+	}
+	var status remote.Status
+	if err := json.Unmarshal(raw, &status); err != nil {
+		return remote.Status{}, fmt.Errorf("decode the remote: %w", err)
+	}
+	return status, nil
+}
+
 // TrustRemote records a host key decision for one ssh destination.
 func (c *Client) TrustRemote(ctx context.Context, target string) (remote.TrustResult, error) {
 	raw, err := c.conn.Call(ctx, MethodRemoteTrust, remote.TrustRequest{Target: target})

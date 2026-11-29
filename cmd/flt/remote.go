@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/f1shsmell/flotilla/internal/daemon"
 	"github.com/f1shsmell/flotilla/internal/home"
@@ -37,12 +38,15 @@ func remoteCommand(args []string, channel string, asJSON bool, stdin io.Reader, 
 		return remoteRemove(args[1:], channel, asJSON, stdin, out)
 	case "trust":
 		return remoteTrust(args[1:], channel, asJSON, stdin, out)
+	case "bootstrap":
+		return remoteBootstrap(args[1:], channel, asJSON, out)
 	default:
 		return fmt.Errorf("unknown remote command %q", args[0])
 	}
 }
 
 const remoteUsage = `usage: flt remote add [--target user@host] [--workspace dir] [--port N] [--token-file f] <name>
+       flt remote bootstrap <name>
        flt remote list
        flt remote rm [--yes] <name>
        flt remote trust [--yes] <user@host>
@@ -52,10 +56,11 @@ and the loopback port it listens on there. The local daemon dials it through
 an SSH forward and answers for the link; sessions on it appear in
 flt status as <name>/<session id>.
 
-  add     record the remote; the host key is trusted first, with one question
-  list    show the configured remotes and their links
-  rm      take a remote out of the book
-  trust   record a host key decision on its own, before any add
+  add        record the remote; the host key is trusted first, with one question
+  bootstrap  install, start and read back the far daemon for a recorded remote
+  list       show the configured remotes and their links
+  rm         take a remote out of the book
+  trust      record a host key decision on its own, before any add
 `
 
 // remoteAdd records one far daemon. The trust decision comes first — the
@@ -119,6 +124,55 @@ func remoteAdd(args []string, channel string, asJSON bool, stdin io.Reader, out 
 	}
 	return print(out, strings.Join(lines, "\n"))
 }
+
+// remoteBootstrap runs the far machine's setup through the daemon: the
+// binaries go over, the daemon starts, its port and token come back, and the
+// link goes live. The call takes minutes and says so up front.
+func remoteBootstrap(args []string, channel string, asJSON bool, out io.Writer) error {
+	fs := flag.NewFlagSet("flt remote bootstrap", flag.ContinueOnError)
+	fs.SetOutput(out)
+	binaries := fs.String("binaries", "", "the directory holding flt-daemon and flt-session-host; empty means beside the daemon")
+	fs.Usage = func() { _, _ = io.WriteString(out, remoteUsage) }
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return nil
+		}
+		return fmt.Errorf("parse arguments: %w", err)
+	}
+	if fs.NArg() != 1 {
+		return fmt.Errorf("remote bootstrap takes exactly one name, got %q: flags go before the name", fs.Args())
+	}
+
+	paths, err := home.Resolve(channel)
+	if err != nil {
+		return fmt.Errorf("resolve state paths: %w", err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), bootstrapCallTimeout)
+	defer cancel()
+	client, err := dialDaemon(ctx, channel, paths)
+	if err != nil {
+		return err
+	}
+	defer client.Close()
+
+	if !asJSON {
+		if err := print(out, fmt.Sprintf("bootstrapping %s: the binaries go over, the daemon starts, the port comes back. This takes a minute.", fs.Arg(0))); err != nil {
+			return err
+		}
+	}
+	status, err := client.BootstrapRemote(ctx, fs.Arg(0), *binaries)
+	if err != nil {
+		return fmt.Errorf("bootstrap the remote: %w", err)
+	}
+	if asJSON {
+		return printJSON(out, status, "encode the remote")
+	}
+	return print(out, fmt.Sprintf("%s is %s; the forward serves %s", status.Name, status.State, status.Addr))
+}
+
+// bootstrapCallTimeout bounds the whole bootstrap: an install plus a start
+// plus a read-back. A machine slower than this is a machine to look at.
+const bootstrapCallTimeout = 5 * time.Minute
 
 func remoteList(args []string, channel string, asJSON bool, out io.Writer) error {
 	fs := flag.NewFlagSet("flt remote list", flag.ContinueOnError)

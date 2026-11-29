@@ -281,3 +281,23 @@ type RemoveRequest struct {
 type TrustRequest struct {
 	Target string `json:"target"`
 }
+
+// BootstrapRequest names the remote to set up, and optionally a directory to
+// install the binaries from when the far machine has none. Empty means the
+// binaries beside the daemon's own executable.
+type BootstrapRequest struct {
+	Name     string `json:"name"`
+	Binaries string `json:"binaries,omitempty"`
+}
+
+// Find returns one remote's definition, as a bootstrap asks for it before it
+// dials.
+func (p *Pool) Find(name string) (Remote, error) {
+	return p.book.Find(name)
+}
+
+// WriteToken records one far daemon's token under its name, before the pool
+// starts dials with it.
+func (p *Pool) WriteToken(name, token string) error {
+	return p.writeToken(name, token)
+}
