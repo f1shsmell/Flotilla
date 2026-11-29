@@ -81,7 +81,7 @@ func run(args []string, out io.Writer) error {
 
 	agent := relayagent.NewAgent(credentials,
 		relayDialer(*relay, *insecure),
-		daemonConnector(paths, logger),
+		daemonConnector(paths),
 		logger)
 
 	logger.Info("relay agent starting", "devices", len(credentials), "relay", *relay)
@@ -110,7 +110,7 @@ func relayDialer(server string, insecure bool) relayagent.Dialer {
 // daemonConnector opens the per-phone daemon connection: the local endpoint
 // the tunnels bridge to, dialed as the phone role so the daemon's method
 // table answers before any session surface does.
-func daemonConnector(paths home.Paths, logger *slog.Logger) relayagent.DaemonConnector {
+func daemonConnector(paths home.Paths) relayagent.DaemonConnector {
 	return func(ctx context.Context) (relayagent.DaemonConn, error) {
 		token, err := ipc.ReadTokenFile(paths.Token)
 		if err != nil {

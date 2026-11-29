@@ -222,11 +222,10 @@ func (t *tunnelSet) deliver(conn *websocket.Conn, payload []byte) error {
 		B    string `json:"b"`
 		Code int    `json:"code"`
 	}
-	if err := json.Unmarshal(payload, &frame); err != nil {
-		// An unparseable frame is not a broken lane: the relay also carries
-		// frames this build never asked for, like a push notification.
-		return nil
-	}
+	// An unparseable frame is not a broken lane: the relay also carries
+	// frames this build never asked for, like a push notification. The parse
+	// error is deliberately dropped — deliver routes by what it can read.
+	_ = json.Unmarshal(payload, &frame)
 	switch frame.T {
 	case "wopen":
 		tunnel, err := newTunnel(t.dial, t.code, t.logger, frame.ID, conn)
@@ -255,11 +254,12 @@ func (t *tunnelSet) deliver(conn *websocket.Conn, payload []byte) error {
 			tunnel.session.OnMessage(frame.S, nil)
 			return nil
 		}
+		// A base64 body the relay corrupted drops the frame, not the lane:
+		// the phone's session outlives one unreadable frame.
 		wire, err := base64.StdEncoding.DecodeString(frame.B)
-		if err != nil {
-			return nil
+		if err == nil {
+			tunnel.session.OnMessage("", wire)
 		}
-		tunnel.session.OnMessage("", wire)
 		return nil
 	case "wclose":
 		t.drop(frame.ID)
