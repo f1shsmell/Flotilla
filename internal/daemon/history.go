@@ -79,17 +79,29 @@ func (d *Daemon) history(id session.ID, params json.RawMessage) (any, error) {
 		}
 	}
 
-	updates, more, err := d.readHistory(id, req)
+	updates, more, span, err := d.readHistory(id, req)
 	if err != nil {
 		return nil, err
 	}
-	return session.HistoryResponse{Updates: updates, More: more}, nil
+	return session.HistoryResponse{
+		Updates:   updates,
+		More:      more,
+		OldestSeq: span.oldest,
+		NewestSeq: span.newest,
+	}, nil
 }
 
 // readHistory is the one place a transcript is turned into updates a client can
 // render: the attach path and the history call differ in what they ask for, not
 // in how they read it.
-func (d *Daemon) readHistory(id session.ID, req session.HistoryRequest) ([]session.UpdateMessage, bool, error) {
+// logSpan is the range of the session's whole stored log, which is what tells
+// a client whether the log can ever fill what it is missing.
+type logSpan struct {
+	oldest uint64
+	newest uint64
+}
+
+func (d *Daemon) readHistory(id session.ID, req session.HistoryRequest) ([]session.UpdateMessage, bool, logSpan, error) {
 	tail := req.Tail
 	if tail <= 0 {
 		tail = historyTail
@@ -101,8 +113,9 @@ func (d *Daemon) readHistory(id session.ID, req session.HistoryRequest) ([]sessi
 		Budget: historyBudget,
 	})
 	if err != nil {
-		return nil, false, fmt.Errorf("%s on session %q: %w", session.MethodHistory, id, err)
+		return nil, false, logSpan{}, fmt.Errorf("%s on session %q: %w", session.MethodHistory, id, err)
 	}
+	span := logSpan{oldest: page.OldestSeq, newest: page.NewestSeq}
 
 	updates := make([]session.UpdateMessage, 0, len(page.Records))
 	for _, rec := range page.Records {
@@ -115,5 +128,5 @@ func (d *Daemon) readHistory(id session.ID, req session.HistoryRequest) ([]sessi
 		msg.Seq = rec.Seq
 		updates = append(updates, msg)
 	}
-	return updates, page.More, nil
+	return updates, page.More, span, nil
 }

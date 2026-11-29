@@ -3,6 +3,7 @@ package daemon
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -396,7 +397,7 @@ func TestTheHistoryIsBoundedForOneFrame(t *testing.T) {
 		}
 	}
 
-	updates, more, err := d.readHistory("sess-big", session.HistoryRequest{Tail: 100000})
+	updates, more, _, err := d.readHistory("sess-big", session.HistoryRequest{Tail: 100000})
 	if err != nil {
 		t.Fatalf("readHistory: %v", err)
 	}
@@ -413,5 +414,78 @@ func TestTheHistoryIsBoundedForOneFrame(t *testing.T) {
 	}
 	if len(encoded) > ipc.MaxFrameSize {
 		t.Fatalf("the answer is %d bytes, past the %d-byte frame", len(encoded), ipc.MaxFrameSize)
+	}
+}
+
+// TestEachAttachWindowIsTheClientsOwn pins the per-client window: two clients
+// attaching to one session with different windows get different answers, and
+// both see the log's whole span — which is what makes a hole between what a
+// client holds and what the daemon kept visible, instead of hiding it.
+func TestEachAttachWindowIsTheClientsOwn(t *testing.T) {
+	dir := t.TempDir()
+	const token = "shared"
+
+	startACPHost(t, dir, "sess-window", token)
+	runDaemon(t, dir, token)
+
+	driver := dialDaemon(t, dir, token, allowTools(t), nil)
+	ctx, cancel := context.WithTimeout(context.Background(), waitFor)
+	defer cancel()
+	if _, err := driver.Call(ctx, session.MethodAttach, session.AttachRequest{ID: "sess-window"}); err != nil {
+		t.Fatalf("attach: %v", err)
+	}
+	for i := 0; i < 3; i++ {
+		if _, err := driver.Call(ctx, session.MethodPrompt, session.PromptRequest{Text: fmt.Sprintf("turn %d", i)}); err != nil {
+			t.Fatalf("prompt: %v", err)
+		}
+	}
+	driver.Close()
+
+	counter := dialDaemon(t, dir, token, nil, nil)
+	defer counter.Close()
+	if _, err := counter.Call(ctx, session.MethodAttach, session.AttachRequest{ID: "sess-window"}); err != nil {
+		t.Fatalf("the counter could not attach: %v", err)
+	}
+	full := readHistoryUntilStable(t, counter, ctx, "sess-window")
+	if full.NewestSeq < 2 {
+		t.Fatalf("the log holds %d updates, want enough for two distinct windows", full.NewestSeq)
+	}
+
+	// A client that asks for a tail of one gets one update, and the span of
+	// the whole log beside it.
+	narrow := dialDaemon(t, dir, token, nil, nil)
+	defer narrow.Close()
+	raw, err := narrow.Call(ctx, session.MethodAttach, session.AttachRequest{ID: "sess-window", Tail: 1})
+	if err != nil {
+		t.Fatalf("attach with a narrow window: %v", err)
+	}
+	var attached session.AttachResponse
+	if err := json.Unmarshal(raw, &attached); err != nil {
+		t.Fatalf("decode the attach response: %v", err)
+	}
+	if len(attached.History) != 1 {
+		t.Fatalf("history = %d updates, want the one update the client asked for", len(attached.History))
+	}
+	if attached.HistoryNewestSeq != full.NewestSeq || attached.HistoryOldestSeq != full.OldestSeq {
+		t.Fatalf("span = %d..%d, want the whole log %d..%d",
+			attached.HistoryOldestSeq, attached.HistoryNewestSeq, full.OldestSeq, full.NewestSeq)
+	}
+
+	// A reconnecting client that already holds everything before the last
+	// update asks for what it missed, and gets exactly that.
+	reconnecting := dialDaemon(t, dir, token, nil, nil)
+	defer reconnecting.Close()
+	raw, err = reconnecting.Call(ctx, session.MethodAttach, session.AttachRequest{
+		ID:    "sess-window",
+		After: full.NewestSeq - 1,
+	})
+	if err != nil {
+		t.Fatalf("attach with a cursor: %v", err)
+	}
+	if err := json.Unmarshal(raw, &attached); err != nil {
+		t.Fatalf("decode the attach response: %v", err)
+	}
+	if len(attached.History) != 1 || attached.History[0].Seq != full.NewestSeq {
+		t.Fatalf("history = %+v, want exactly the update past the cursor", attached.History)
 	}
 }

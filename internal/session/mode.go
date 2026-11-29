@@ -211,9 +211,17 @@ type WriteResponse struct {
 // its updates and its terminal bytes.
 const MethodAttach = "session.attach"
 
-// AttachRequest names the session a client wants to drive.
+// AttachRequest names the session a client wants to drive. The window fields
+// are the client's own choice of what the attach answer carries: a
+// reconnecting one asks for what it missed, a narrow one asks for less. The
+// daemon honours the window; it never imposes one.
 type AttachRequest struct {
 	ID ID `json:"id"`
+	// After restricts the history to updates past this sequence. Zero asks
+	// for the tail of the whole log.
+	After uint64 `json:"after,omitempty"`
+	// Tail bounds the history by count. Zero lets the daemon choose.
+	Tail int `json:"tail,omitempty"`
 }
 
 // AttachResponse reports what the session holds once the client is bound.
@@ -228,6 +236,12 @@ type AttachResponse struct {
 	// HistoryMore is true when older updates exist and were left out, so the
 	// window does not present its first line as the session's first line.
 	HistoryMore bool `json:"history_more,omitempty"`
+	// HistoryOldestSeq and HistoryNewestSeq are the span of the daemon's whole
+	// stored log, not of the answer. A client whose own newest is behind
+	// HistoryOldestSeq holds a hole the log will never fill, and this is how
+	// that hole is visible rather than hidden.
+	HistoryOldestSeq uint64 `json:"history_oldest_seq,omitempty"`
+	HistoryNewestSeq uint64 `json:"history_newest_seq,omitempty"`
 	// Surface is the controls the agent exposes, empty for a terminal session
 	// or an agent that announced none. It rides the attach reply so the first
 	// screen has its selectors before any notification arrives.
@@ -304,6 +318,10 @@ type HistoryResponse struct {
 	// More is true when older updates exist and were left out, so a window does
 	// not present the first line it has as the session's first line.
 	More bool `json:"more,omitempty"`
+	// OldestSeq and NewestSeq are the span of the daemon's whole stored log,
+	// not of the answer: the same hole statement the attach reply makes.
+	OldestSeq uint64 `json:"oldest_seq,omitempty"`
+	NewestSeq uint64 `json:"newest_seq,omitempty"`
 }
 
 // KindUser is the update the host records for the person's own message. The

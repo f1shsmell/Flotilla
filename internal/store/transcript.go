@@ -56,6 +56,11 @@ type TranscriptPage struct {
 	Records []TranscriptRecord
 	// More is true when records outside the page exist.
 	More bool
+	// OldestSeq and NewestSeq are the span of the session's whole stored log,
+	// not of the page: a client that holds something older than OldestSeq has
+	// a hole the trimmed tail will never fill, and this is how it sees that.
+	OldestSeq uint64
+	NewestSeq uint64
 }
 
 // AppendTranscript stores one update and reports the sequence it was given.
@@ -228,7 +233,12 @@ func (s *Store) transcriptPageLocked(ctx context.Context, id string, w Transcrip
 	for _, s := range kept {
 		out = append(out, s.rec)
 	}
-	return TranscriptPage{Records: out, More: more}, nil
+
+	var oldest, newest uint64
+	if len(all) > 0 {
+		oldest, newest = all[0].rec.Seq, all[len(all)-1].rec.Seq
+	}
+	return TranscriptPage{Records: out, More: more, OldestSeq: oldest, NewestSeq: newest}, nil
 }
 
 // LastHostSeq reports the largest host number the session's log holds, or zero

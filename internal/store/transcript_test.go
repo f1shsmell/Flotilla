@@ -338,3 +338,35 @@ func TestOneSessionIsListedOnce(t *testing.T) {
 		t.Fatalf("metadata lost: %+v", list[0])
 	}
 }
+
+// TestThePageNamesTheWholeLogSpan pins the hole statement: the span a page
+// reports is the log's, not the page's, so a client that holds something
+// older than the span's oldest knows the trimmed tail can never fill it.
+func TestThePageNamesTheWholeLogSpan(t *testing.T) {
+	s := open(t)
+	ctx := context.Background()
+
+	for i := 1; i <= 5; i++ {
+		push(t, s, "sess-1", uint64(i), "update")
+	}
+
+	page, err := s.TranscriptPage(ctx, "sess-1", store.TranscriptWindow{Tail: 2})
+	if err != nil {
+		t.Fatalf("TranscriptPage: %v", err)
+	}
+	if len(page.Records) != 2 {
+		t.Fatalf("records = %d, want the tail of 2", len(page.Records))
+	}
+	if page.OldestSeq != 1 || page.NewestSeq != 5 {
+		t.Fatalf("span = %d..%d, want 1..5", page.OldestSeq, page.NewestSeq)
+	}
+
+	// An empty log spans nothing.
+	empty, err := s.TranscriptPage(ctx, "sess-other", store.TranscriptWindow{})
+	if err != nil {
+		t.Fatalf("TranscriptPage: %v", err)
+	}
+	if empty.OldestSeq != 0 || empty.NewestSeq != 0 {
+		t.Fatalf("empty span = %d..%d, want 0..0", empty.OldestSeq, empty.NewestSeq)
+	}
+}
