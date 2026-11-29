@@ -314,6 +314,8 @@ type Daemon struct {
 	// remotes is the far tier: the forwards and their supervisors. It dials
 	// nothing until the daemon really serves the channel.
 	remotes *remote.Pool
+	// relaySup owns the relay agent's process, when one should be running.
+	relaySup *relaySupervisor
 
 	// serve is the extra tcp listener the far tier dials through, when this
 	// daemon was started with one. It serves the same handshake and methods
@@ -727,6 +729,8 @@ func (d *Daemon) startBackground() {
 		if d.remotes != nil {
 			d.remotes.Start()
 		}
+
+		d.startRelaySupervisor(ctx)
 
 		if d.cfg.ReclaimIdle > 0 {
 			d.background.Add(1)
