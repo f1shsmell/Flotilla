@@ -98,6 +98,7 @@ export const constants = {
     CodeNothingToCommit: "-32010",
     CodeOutsideRepo: "-32012",
     CodeResponseTooLarge: "-32001",
+    CodeRoleDenied: "-32018",
     CodeUnknownMethod: "-32002",
     CodeUnknownScope: "-32013",
     CodeUnknownSession: "-32003",
