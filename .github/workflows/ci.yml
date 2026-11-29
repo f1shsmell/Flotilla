@@ -104,3 +104,32 @@ jobs:
         env:
           FLT_DAEMON_BIN: ${{ github.workspace }}/flt-daemon.exe
         run: pnpm test
+
+  phone:
+    name: phone (windows)
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: phone
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: phone/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm lint
+
+      - run: pnpm test
+
+      # The web bundle is what Capacitor serves from the device; building it
+      # here proves the shell compiles, not that the native build works.
+      - run: pnpm build
