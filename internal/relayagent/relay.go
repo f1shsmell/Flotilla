@@ -158,7 +158,7 @@ func (a *Agent) serveOnce(ctx context.Context, device DeviceCredential) error {
 	for {
 		_, payload, err := conn.ReadMessage()
 		if err != nil {
-			return err
+			return fmt.Errorf("read from the relay: %w", err)
 		}
 		if err := tunnels.deliver(conn, payload); err != nil {
 			return err
