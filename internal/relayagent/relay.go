@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
 	"sync"
 	"time"
 
@@ -31,6 +32,9 @@ const (
 	backoffStart = 1 * time.Second
 	backoffCap   = 30 * time.Second
 )
+
+// debugLane is a test's window into the relay lane's frames.
+var debugLane func(string)
 
 // replacedErr reports the relay's preemption: a second agent registered the
 // same device's room, and the old connection was closed with 4000. It is not
@@ -235,6 +239,9 @@ func (t *tunnelSet) deliver(conn *websocket.Conn, payload []byte) error {
 	// frames this build never asked for, like a push notification. The parse
 	// error is deliberately dropped — deliver routes by what it can read.
 	_ = json.Unmarshal(payload, &frame)
+	if os.Getenv("FLT_RELAY_TRACE") != "" {
+		fmt.Fprintf(os.Stderr, "RELAY: deliver %s id=%s\n", frame.T, frame.ID)
+	}
 	switch frame.T {
 	case "wopen":
 		tunnel, err := newTunnel(t.dial, t.code, t.deviceName, t.logger, frame.ID, conn, t.onDevice)
@@ -258,6 +265,9 @@ func (t *tunnelSet) deliver(conn *websocket.Conn, payload []byte) error {
 		t.mu.Unlock()
 		if tunnel == nil {
 			return nil
+		}
+		if debugLane != nil {
+			debugLane(fmt.Sprintf("tunnel wmsg: s=%d b=%d", len(frame.S), len(frame.B)))
 		}
 		if frame.S != "" {
 			tunnel.session.OnMessage(frame.S, nil)
