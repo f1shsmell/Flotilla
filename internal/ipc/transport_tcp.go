@@ -15,7 +15,9 @@ import (
 // and a listener bound wider than that would offer the bridge to the whole
 // network.
 
-const kindTCP Transport = "tcp"
+// TCP is the transport an SSH forward lands on: a loopback port that
+// carries the far daemon's own handshake and token.
+const TCP Transport = "tcp"
 
 // loopback reports whether host is one of this machine's own loopback
 // addresses. A literal is checked directly; a name is resolved, because
@@ -28,12 +30,13 @@ func loopback(host string) (bool, error) {
 	if net.ParseIP(host) != nil {
 		return false, nil
 	}
-	ips, err := net.LookupIP(host)
+	resolver := &net.Resolver{}
+	ips, err := resolver.LookupIPAddr(context.Background(), host)
 	if err != nil {
 		return false, fmt.Errorf("resolve %q: %w", host, err)
 	}
 	for _, ip := range ips {
-		if ip.IsLoopback() {
+		if ip.IP.IsLoopback() {
 			return true, nil
 		}
 	}
@@ -67,7 +70,10 @@ func listenTCP(addr Address) (Listener, error) {
 	if err := checkLoopback(addr.Addr); err != nil {
 		return nil, err
 	}
-	l, err := net.Listen("tcp", addr.Addr)
+	// The transport's own lifetime; callers that need a deadline own the dial,
+	// not the listen.
+	var lc net.ListenConfig
+	l, err := lc.Listen(context.Background(), "tcp", addr.Addr)
 	if err != nil {
 		return nil, fmt.Errorf("listen on tcp %s: %w", addr.Addr, err)
 	}
@@ -96,8 +102,8 @@ type tcpListener struct {
 // normalised to 127.0.0.1: what a caller wrote may be "localhost" or ":0", but
 // the address a client will dial is the loopback literal.
 func (l *tcpListener) Address() Address {
-	if tcp, ok := l.Listener.Addr().(*net.TCPAddr); ok {
-		return Address{Channel: l.addr.Channel, Name: l.addr.Name, Kind: kindTCP, Addr: "127.0.0.1:" + strconv.Itoa(tcp.Port)}
+	if tcp, ok := l.Addr().(*net.TCPAddr); ok {
+		return Address{Channel: l.addr.Channel, Name: l.addr.Name, Kind: TCP, Addr: "127.0.0.1:" + strconv.Itoa(tcp.Port)}
 	}
 	return l.addr
 }

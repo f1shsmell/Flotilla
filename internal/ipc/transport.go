@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 )
 
-// Kind names the transport an address dials. The empty value is the platform's
+// Transport names the transport an address dials. The empty value is the platform's
 // native one — a named pipe on Windows, a unix socket elsewhere — and is what
 // every local caller uses without naming it. TCP exists for the remote tier:
 // an SSH forward lands on a local loopback port and is dialed with the same
@@ -31,7 +31,7 @@ type Address struct {
 // String renders the address for logs: the pipe path on Windows, a synthetic
 // "unix:" reference elsewhere, and the loopback hostport for tcp.
 func (a Address) String() string {
-	if a.Kind == kindTCP {
+	if a.Kind == TCP {
 		return "tcp:" + a.Channel + "/" + a.Addr
 	}
 	return platformAddr(a)
@@ -59,7 +59,7 @@ type Listener interface {
 // Listen starts accepting on addr. dir holds the socket file on Unix and is
 // ignored on Windows and by tcp.
 func Listen(addr Address, dir string) (Listener, error) {
-	if addr.Kind == kindTCP {
+	if addr.Kind == TCP {
 		return listenTCP(addr)
 	}
 	return listen(addr, dir)
@@ -69,7 +69,7 @@ func Listen(addr Address, dir string) (Listener, error) {
 // the authenticated, framed connection use Dial; this is for the listener side
 // and for tests.
 func DialConn(ctx context.Context, addr Address, dir string) (net.Conn, error) {
-	if addr.Kind == kindTCP {
+	if addr.Kind == TCP {
 		return dialTCP(ctx, addr)
 	}
 	return dial(ctx, addr, dir)
