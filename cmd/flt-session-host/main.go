@@ -46,6 +46,7 @@ func run(args []string, out io.Writer) error {
 		channel    = fs.String("channel", version.Channel, "release channel this host serves")
 		mcpCommand = fs.String("mcp", "", "flt executable to register as the agent's fleet tool server; empty registers none")
 		parent     = fs.String("parent", "", "session that started this one, when an agent asked for it")
+		resumeID   = fs.String("resume", "", "ACP conversation id this host reopens instead of starting a new one")
 		showVer    = fs.Bool("version", false, "print the build version and exit")
 		flagOutput = fs.Output()
 	)
@@ -105,6 +106,7 @@ func run(args []string, out io.Writer) error {
 
 	h, err := host.Start(ctx, host.Config{
 		ID:             session.ID(*sessionID),
+		ResumeID:       session.ID(*resumeID),
 		Mode:           session.Mode(*mode),
 		Token:          token,
 		StateDir:       paths.Sessions,

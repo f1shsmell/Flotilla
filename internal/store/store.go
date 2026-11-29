@@ -26,7 +26,7 @@ import (
 // 2 adds the task tables the orchestrator keeps its queue in. 3 adds the table
 // a task's runs write their output to. 4 adds the sessions a user pinned
 // against idle reclamation. 5 adds the schedules the daemon's clock fires.
-const schemaVersion = 5
+const schemaVersion = 6
 
 // ErrNewerSchema reports a database this build is too old to read.
 var ErrNewerSchema = errors.New("store: the database was written by a newer build")
@@ -97,6 +97,11 @@ func (s *Store) migrate(ctx context.Context) error {
 	if _, err := tx.ExecContext(ctx, schema); err != nil {
 		return fmt.Errorf("create the schema: %w", err)
 	}
+
+	// A column added after the table first shipped is ALTERed into databases
+	// that already hold the table; the duplicate-name error is how SQLite
+	// says the column is already there, which is fine.
+	_, _ = tx.ExecContext(ctx, `ALTER TABLE transcript_meta ADD COLUMN state TEXT NOT NULL DEFAULT ''`)
 
 	var version int
 	err = tx.QueryRowContext(ctx,
@@ -198,7 +203,8 @@ CREATE TABLE IF NOT EXISTS transcript_meta (
 	command    TEXT NOT NULL DEFAULT '',
 	dir        TEXT NOT NULL DEFAULT '',
 	started    INTEGER NOT NULL DEFAULT 0,
-	ended      INTEGER NOT NULL DEFAULT 0
+	ended      INTEGER NOT NULL DEFAULT 0,
+	state      TEXT NOT NULL DEFAULT ''
 );
 
 -- seen is the per-client read marker: one row per (client, session). It is a
