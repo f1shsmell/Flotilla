@@ -9,11 +9,16 @@ Two channels ship from this repository: **stable** (`Flotilla`) and **preview**
 (`Flotilla Preview`, versions ending `-preview.N`). Preview builds are not
 covered by the compatibility promises in VERSIONING.md.
 
-## [Unreleased]
+## [0.2.0-preview.1] - 2026-11-30
 
-Scope is the close of M2's third tranche: the domestic wave of agents as data,
-the pack format their community ships in, and the first half of the remote
-tier — the forward, its supervisor, and the trust decision that pins it.
+Scope is the rest of M2 and the M3 backbone: the remote tier end to end —
+a far daemon reached through an SSH forward, supervised, trust-pinned, and
+bootstrapped — the fleet grouped by machine, each client's own attach
+window, the domestic agents as data with the pack format their community
+ships in, the phone role's method table, per-device pairing codes, the
+relay lane's desktop side with its LAN twin, the restart rebuild, the
+daemon's supervision of the relay agent, and the phone shell with its
+pairing screen and three entries.
 
 ### Added
 
