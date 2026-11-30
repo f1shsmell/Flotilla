@@ -12,7 +12,7 @@ export function packagingConfig(channel) {
   switch (channel) {
     case "stable":
       return {
-        version: "0.1.0",
+        version: "0.2.0",
         appId: "dev.flotilla.app",
         productName: "Flotilla",
         artifactName: "Flotilla-${version}-${arch}.${ext}",
@@ -20,7 +20,7 @@ export function packagingConfig(channel) {
       };
     case "preview":
       return {
-        version: "0.1.0-preview.2",
+        version: "0.2.0-preview.1",
         appId: "dev.flotilla.app.preview",
         productName: "Flotilla Preview",
         artifactName: "Flotilla-Preview-${version}-${arch}.${ext}",
